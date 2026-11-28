@@ -1,28 +1,8 @@
 spring:
   application:
     name: bluemoon-backend
-
-  datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:bluemoon_db}?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
-    username: ${DB_USERNAME:bluemoon_user}
-    password: ${DB_PASSWORD:bluemoon_pass}
-    driver-class-name: com.mysql.cj.jdbc.Driver
-
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    show-sql: false
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        format_sql: true
-        default_batch_fetch_size: 100
-
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    locations: classpath:db/migration
-    validate-on-migrate: true
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -32,7 +12,7 @@ server:
 # JWT Configuration (NFR-SEC-002)
 app:
   jwt:
-    secret: ${JWT_SECRET:BlueMoon_JWT_Secret_Key_32_Characters_Min_For_HS512_Algorithm_2024!}
+    secret: ${JWT_SECRET:BlueMoon_JWT_Secret_Key_At_Least_64_Bytes_Long_For_HS512_Algorithm_Sprint1_2024_Security!}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 giờ
 
   # Lockout policy (BR-AAS-003)
@@ -50,8 +30,62 @@ app:
 # Logging
 logging:
   level:
-    com.bluemoon: DEBUG
+    com.bluemoon: INFO
     org.springframework.security: INFO
-    org.flywaydb: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+---
+# ==========================================================
+# Profile: dev (Mặc định: H2 In-Memory - Không cần cài MySQL)
+# ==========================================================
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+  datasource:
+    url: jdbc:h2:mem:bluemoon_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+
+  flyway:
+    enabled: false
+
+---
+# ==========================================================
+# Profile: prod / mysql (Sử dụng MySQL 8.0 + Flyway)
+# ==========================================================
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:bluemoon_db}?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME:bluemoon_user}
+    password: ${DB_PASSWORD:bluemoon_pass}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+        default_batch_fetch_size: 100
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
