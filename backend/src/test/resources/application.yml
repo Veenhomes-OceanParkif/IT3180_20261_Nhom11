@@ -31,6 +31,13 @@ app:
       password: Admin@12345
       full-name: Quản trị viên hệ thống
 
+  hom:
+    unit-code-regex: '^[A-Z]\d{3,4}$'
+  crypto:
+    national-id:
+      aes-key: Test-AES-Key-For-BlueMoon-Integration-Tests
+      hmac-key: Test-HMAC-Key-For-BlueMoon-Integration-Tests
+
 logging:
   level:
     com.bluemoon: INFO

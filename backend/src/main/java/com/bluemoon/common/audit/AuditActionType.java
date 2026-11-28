@@ -26,4 +26,33 @@ public final class AuditActionType {
 
     // Phân quyền
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
+
+    // HOM – Căn hộ
+    public static final String UNIT_CREATED     = "UNIT_CREATED";
+    public static final String UNIT_UPDATED     = "UNIT_UPDATED";
+    public static final String UNIT_DEACTIVATED = "UNIT_DEACTIVATED";
+
+    // HOM – Chủ sở hữu / đại diện thuê
+    public static final String UNIT_PARTY_CREATED = "UNIT_PARTY_CREATED";
+    public static final String UNIT_PARTY_UPDATED = "UNIT_PARTY_UPDATED";
+
+    // HOM – Hộ gia đình
+    public static final String HOUSEHOLD_CREATED      = "HOUSEHOLD_CREATED";
+    public static final String HOUSEHOLD_UPDATED      = "HOUSEHOLD_UPDATED";
+    public static final String HOUSEHOLD_ENDED        = "HOUSEHOLD_ENDED";
+    public static final String HOUSEHOLD_HEAD_CHANGED = "HOUSEHOLD_HEAD_CHANGED";
+
+    // HOM – Nhân khẩu
+    public static final String RESIDENT_CREATED     = "RESIDENT_CREATED";
+    public static final String RESIDENT_UPDATED     = "RESIDENT_UPDATED";
+    public static final String RESIDENT_MOVED_OUT   = "RESIDENT_MOVED_OUT";
+    public static final String RESIDENT_DECEASED    = "RESIDENT_DECEASED";
+    public static final String RESIDENT_TRANSFERRED = "RESIDENT_TRANSFERRED";
+
+    // HOM – Tạm trú / tạm vắng
+    public static final String TEMP_RESIDENCE_RECORDED = "TEMP_RESIDENCE_RECORDED";
+    public static final String TEMP_ABSENCE_RECORDED   = "TEMP_ABSENCE_RECORDED";
+
+    // HOM – Xuất dữ liệu
+    public static final String HOM_EXPORTED = "HOM_EXPORTED";
 }
