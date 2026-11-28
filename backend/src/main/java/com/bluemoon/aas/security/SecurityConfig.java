@@ -39,6 +39,16 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+            // CORS configuration for local testing portal
+            .cors(cors -> cors.configurationSource(request -> {
+                var config = new org.springframework.web.cors.CorsConfiguration();
+                config.setAllowedOriginPatterns(java.util.List.of("*"));
+                config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+                config.setAllowedHeaders(java.util.List.of("*"));
+                config.setAllowCredentials(true);
+                return config;
+            }))
+
             // Disable CSRF – stateless REST API
             .csrf(AbstractHttpConfigurer::disable)
 
@@ -51,6 +61,9 @@ public class SecurityConfig {
 
             // Authorization rules
             .authorizeHttpRequests(auth -> auth
+                // Portal & static resources
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/portal.html", "/favicon.ico", "/static/**").permitAll()
+
                 // Public endpoints – chỉ POST /login
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
 

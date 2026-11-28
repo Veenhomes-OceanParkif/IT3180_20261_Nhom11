@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BlueMoon – AAS Sprint 1 Test Portal</title>
+    <style>
+        :root {
+            --primary: #1e40af;
+            --primary-hover: #1d4ed8;
+            --success: #16a34a;
+            --warning: #d97706;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 60px; }
+        
+        .header { background: #0f172a; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .header .badge { background: #2563eb; font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; }
+        .header .server-control { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+        .header input { padding: 5px 10px; border-radius: 4px; border: 1px solid #475569; background: #1e293b; color: #fff; width: 220px; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #ef4444; }
+        .status-dot.online { background: #22c55e; }
+
+        .container { max-width: 1300px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 12px; color: #1e293b; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+        .tab-btn { background: none; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--text-muted); }
+        .tab-btn.active { background: #eff6ff; color: var(--primary); }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+        .form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.88rem; outline: none; transition: border-color 0.15s; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.1); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        button.btn { padding: 8px 14px; font-size: 0.85rem; font-weight: 600; border-radius: 6px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+        .btn-secondary:hover { background: #e2e8f0; }
+        .btn-danger { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+        .btn-danger:hover { background: #fecaca; }
+        .btn-warning { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+        .btn-warning:hover { background: #fde68a; }
+        .btn-success { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+        .btn-success:hover { background: #bbf7d0; }
+        .btn-sm { padding: 4px 8px; font-size: 0.78rem; }
+
+        .quick-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+        .quick-btn { text-align: left; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; cursor: pointer; transition: all 0.15s; display: flex; justify-content: space-between; align-items: center; }
+        .quick-btn:hover { background: #eff6ff; border-color: #bfdbfe; }
+        .quick-btn strong { display: block; font-size: 0.85rem; color: #1e3a8a; }
+        .quick-btn span { font-size: 0.75rem; color: var(--text-muted); }
+
+        .token-card { background: #f8fafc; border-left: 4px solid var(--primary); padding: 10px 12px; border-radius: 4px; font-size: 0.82rem; margin-bottom: 12px; }
+        .token-card.must-change { border-left-color: var(--warning); background: #fffbeb; }
+        .token-display { font-family: monospace; font-size: 0.72rem; word-break: break-all; color: #475569; max-height: 50px; overflow-y: auto; background: #fff; padding: 4px; border: 1px solid var(--border); border-radius: 4px; margin-top: 4px; }
+
+        .response-box { position: sticky; top: 20px; }
+        .status-badge { font-weight: 700; font-size: 0.78rem; padding: 2px 6px; border-radius: 4px; }
+        .status-2xx { background: #dcfce7; color: #16a34a; }
+        .status-4xx { background: #fef3c7; color: #d97706; }
+        .status-5xx { background: #fee2e2; color: #dc2626; }
+        
+        pre.json-viewer { background: #0f172a; color: #f8fafc; padding: 12px; border-radius: 6px; font-size: 0.8rem; overflow-x: auto; max-height: 480px; font-family: Consolas, Monaco, monospace; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 10px; }
+        th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; font-weight: 600; color: #334155; }
+        tr:hover { background: #f8fafc; }
+        
+        .tag { font-size: 0.72rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+        .tag-active { background: #dcfce7; color: #15803d; }
+        .tag-locked { background: #ffedd5; color: #c2410c; }
+        .tag-disabled { background: #fee2e2; color: #b91c1c; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>
+            🏢 BlueMoon AAS Portal
+            <span class="badge">Sprint 1 (WBS 2.1.1 - 2.1.2)</span>
+        </h1>
+        <div class="server-control">
+            <span id="serverDot" class="status-dot"></span>
+            <input type="text" id="baseUrl" value="http://localhost:8080" title="API Base URL">
+            <button class="btn btn-secondary btn-sm" onclick="checkServerHealth()">Kiểm tra Server</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- CỘT TRÁI: ĐIỀU KHIỂN & TEST -->
+        <div>
+            <!-- SESSION INFO -->
+            <div class="card">
+                <h2>
+                    <span>🔑 Phiên Đăng Nhập Hiện Tại</span>
+                    <button class="btn btn-secondary btn-sm" onclick="clearToken()">Xóa Token (Đăng xuất)</button>
+                </h2>
+                <div id="sessionBox" class="token-card">
+                    <div>Chưa đăng nhập. Vui lòng đăng nhập bên dưới hoặc chạy 1-Click test.</div>
+                </div>
+            </div>
+
+            <!-- 1-CLICK TESTS -->
+            <div class="card">
+                <h2>⚡ Kịch bản Test 1-Click (Tự Động)</h2>
+                <div class="quick-actions">
+                    <div class="quick-btn" onclick="testLoginAdminDefault()">
+                        <div>
+                            <strong>1. Đăng nhập Admin mặc định</strong>
+                            <span>User: admin | Pass: Admin@12345 (mustChangePassword=true)</span>
+                        </div>
+                        <span class="tag tag-active">UC-AAS-001</span>
+                    </div>
+
+                    <div class="quick-btn" onclick="testChangePasswordAdmin()">
+                        <div>
+                            <strong>2. Đổi mật khẩu Admin</strong>
+                            <span>Đổi thành: Admin@NewPass!1 & cập nhật mustChangePassword=false</span>
+                        </div>
+                        <span class="tag tag-active">UC-AAS-002</span>
+                    </div>
+
+                    <div class="quick-btn" onclick="testWrongPassword5Times()">
+                        <div>
+                            <strong>3. Thử khóa tài khoản 5 lần sai</strong>
+                            <span>Gửi 5 lần sai liên tiếp user "locktest" → Khóa 15 phút (HTTP 423)</span>
+                        </div>
+                        <span class="tag tag-locked">BR-AAS-003</span>
+                    </div>
+
+                    <div class="quick-btn" onclick="testCreateAccountant()">
+                        <div>
+                            <strong>4. Admin tạo tài khoản Kế toán (ACCOUNTANT)</strong>
+                            <span>User: ketoan1 | Pass: Temp@12345 | Role: ACCOUNTANT</span>
+                        </div>
+                        <span class="tag tag-active">UC-AAS-003</span>
+                    </div>
+
+                    <div class="quick-btn" onclick="testRbacForbidden()">
+                        <div>
+                            <strong>5. Test RBAC: Kế toán gọi API Admin bị chặn</strong>
+                            <span>Gọi GET /admin/accounts bằng token Kế toán → Trả 403 Forbidden</span>
+                        </div>
+                        <span class="tag tag-disabled">FR-AAS-006</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABS CHO FORM TỰ TEST -->
+            <div class="card">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('tab-auth')">1. Đăng nhập / Đăng xuất</button>
+                    <button class="tab-btn" onclick="switchTab('tab-me')">2. Thông tin cá nhân & Đổi pass</button>
+                    <button class="tab-btn" onclick="switchTab('tab-admin')">3. Quản lý tài khoản (Admin)</button>
+                </div>
+
+                <!-- TAB 1: AUTH -->
+                <div id="tab-auth" class="tab-content">
+                    <div class="form-group">
+                        <label>Tên đăng nhập (username)</label>
+                        <input type="text" id="loginUsername" value="admin">
+                    </div>
+                    <div class="form-group">
+                        <label>Mật khẩu (password)</label>
+                        <input type="password" id="loginPassword" value="Admin@12345">
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doLogin()">Đăng nhập (POST /auth/login)</button>
+                        <button class="btn btn-secondary" onclick="doLogout()">Đăng xuất (POST /auth/logout)</button>
+                        <button class="btn btn-secondary btn-sm" onclick="setLoginFields('admin', 'Admin@12345')">Điền Admin gốc</button>
+                        <button class="btn btn-secondary btn-sm" onclick="setLoginFields('admin', 'Admin@NewPass!1')">Điền Admin mới</button>
+                        <button class="btn btn-secondary btn-sm" onclick="setLoginFields('ketoan1', 'Temp@12345')">Điền Kế toán</button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PROFILE -->
+                <div id="tab-me" class="tab-content" style="display:none;">
+                    <div class="btn-group" style="margin-bottom: 12px;">
+                        <button class="btn btn-secondary" onclick="doGetProfile()">Xem hồ sơ của tôi (GET /me)</button>
+                    </div>
+                    
+                    <h3 style="font-size:0.88rem; margin: 12px 0 6px;">Cập nhật thông tin cá nhân (PUT /me)</h3>
+                    <div class="form-group">
+                        <label>Họ và tên</label>
+                        <input type="text" id="profFullName" value="Quản trị viên BlueMoon">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Số điện thoại (10 chữ số)</label>
+                            <input type="text" id="profPhone" value="0912345678">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="profEmail" value="admin@bluemoon.vn">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="doUpdateProfile()">Cập nhật thông tin (PUT /me)</button>
+
+                    <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border);">
+
+                    <h3 style="font-size:0.88rem; margin: 12px 0 6px;">Đổi mật khẩu (POST /me/change-password)</h3>
+                    <div class="form-group">
+                        <label>Mật khẩu hiện tại</label>
+                        <input type="password" id="cpCurrent">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mật khẩu mới (&ge; 8 ký tự)</label>
+                            <input type="password" id="cpNew">
+                        </div>
+                        <div class="form-group">
+                            <label>Xác nhận mật khẩu mới</label>
+                            <input type="password" id="cpConfirm">
+                        </div>
+                    </div>
+                    <button class="btn btn-warning" onclick="doChangePassword()">Đổi mật khẩu</button>
+                </div>
+
+                <!-- TAB 3: ADMIN ACCOUNTS -->
+                <div id="tab-admin" class="tab-content" style="display:none;">
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">Tạo tài khoản mới (POST /admin/accounts)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Username</label>
+                            <input type="text" id="accUsername" placeholder="vd: ketoan02">
+                        </div>
+                        <div class="form-group">
+                            <label>Họ và tên</label>
+                            <input type="text" id="accFullName" placeholder="vd: Trần Văn Kế Toán">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vai trò (Role)</label>
+                            <select id="accRole">
+                                <option value="ACCOUNTANT">ACCOUNTANT (Kế toán)</option>
+                                <option value="RESIDENT_MANAGER">RESIDENT_MANAGER (Quản lý cư dân)</option>
+                                <option value="ADMIN">ADMIN (Quản trị viên)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Mật khẩu tạm (&ge; 8 ký tự)</label>
+                            <input type="text" id="accTempPass" value="Temp@12345">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>SĐT (tùy chọn)</label>
+                            <input type="text" id="accPhone" placeholder="0901234567">
+                        </div>
+                        <div class="form-group">
+                            <label>Email (tùy chọn)</label>
+                            <input type="email" id="accEmail" placeholder="user@bluemoon.vn">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="doCreateAccount()">Tạo tài khoản mới</button>
+
+                    <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border);">
+
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px; display: flex; justify-content: space-between;">
+                        <span>Danh sách tài khoản (GET /admin/accounts)</span>
+                        <button class="btn btn-secondary btn-sm" onclick="doListAccounts()">Tải lại danh sách</button>
+                    </h3>
+                    <div class="form-row" style="margin-bottom: 8px;">
+                        <input type="text" id="filterKeyword" placeholder="Tìm theo tên/username..." oninput="doListAccounts()">
+                        <select id="filterRole" onchange="doListAccounts()">
+                            <option value="">-- Tất cả Role --</option>
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="ACCOUNTANT">ACCOUNTANT</option>
+                            <option value="RESIDENT_MANAGER">RESIDENT_MANAGER</option>
+                        </select>
+                    </div>
+                    
+                    <div style="overflow-x: auto; max-height: 250px;">
+                        <table id="accountTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Username</th>
+                                    <th>Họ tên</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Nhấn "Tải lại danh sách" để xem</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: CONSOLE / PHẢN HỒI REAL-TIME -->
+        <div class="response-box">
+            <div class="card">
+                <h2>
+                    <span>📡 Phản Hồi Từ Server</span>
+                    <button class="btn btn-secondary btn-sm" onclick="clearConsole()">Xóa màn hình</button>
+                </h2>
+                <div style="margin-bottom: 8px; font-size: 0.85rem; display: flex; align-items: center; justify-content: space-between;">
+                    <div>
+                        <span id="resMethod" style="font-weight: 700; color: var(--primary);">-</span>
+                        <span id="resUrl" style="color: var(--text-muted); font-family: monospace;">-</span>
+                    </div>
+                    <div>
+                        <span id="resStatus" class="status-badge">-</span>
+                        <span id="resTime" style="font-size: 0.75rem; color: var(--text-muted); margin-left: 6px;"></span>
+                    </div>
+                </div>
+                <pre id="jsonViewer" class="json-viewer">// Kết quả gọi API sẽ hiển thị chi tiết tại đây...</pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentToken = localStorage.getItem('bm_token') || '';
+        let currentUser = JSON.parse(localStorage.getItem('bm_user') || 'null');
+
+        function getBaseUrl() {
+            return document.getElementById('baseUrl').value.replace(/\/+$/, '');
+        }
+
+        // Tự kiểm tra server khi load
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSession();
+            checkServerHealth();
+        });
+
+        async function checkServerHealth() {
+            const dot = document.getElementById('serverDot');
+            try {
+                const res = await fetch(getBaseUrl() + '/actuator/health', { method: 'GET' });
+                if (res.ok) {
+                    dot.className = 'status-dot online';
+                    dot.title = 'Server đang hoạt động';
+                } else {
+                    dot.className = 'status-dot';
+                    dot.title = 'Server lỗi';
+                }
+            } catch (e) {
+                dot.className = 'status-dot';
+                dot.title = 'Chưa bật server tại ' + getBaseUrl();
+            }
+        }
+
+        function renderSession() {
+            const box = document.getElementById('sessionBox');
+            if (!currentToken || !currentUser) {
+                box.className = 'token-card';
+                box.innerHTML = '<div>Chưa đăng nhập. Bạn có thể bấm các nút kịch bản 1-Click hoặc dùng tab Đăng nhập.</div>';
+                return;
+            }
+
+            const mustChange = currentUser.mustChangePassword;
+            box.className = 'token-card ' + (mustChange ? 'must-change' : '');
+            box.innerHTML = `
+                <div><strong>Người dùng:</strong> ${currentUser.username} (${currentUser.fullName || ''})</div>
+                <div><strong>Vai trò:</strong> <span class="tag tag-active">${currentUser.role}</span> | <strong>Trạng thái:</strong> ${currentUser.status || 'ACTIVE'}</div>
+                <div><strong>Bắt buộc đổi mật khẩu:</strong> ${mustChange ? '<span style="color:#d97706; font-weight:700;">CÓ (Chỉ được gọi /me và /change-password)</span>' : '<span style="color:#16a34a; font-weight:700;">KHÔNG</span>'}</div>
+                <div class="token-display">${currentToken}</div>
+            `;
+        }
+
+        function setSession(token, user) {
+            currentToken = token;
+            currentUser = user;
+            localStorage.setItem('bm_token', token);
+            localStorage.setItem('bm_user', JSON.stringify(user));
+            renderSession();
+        }
+
+        function clearToken() {
+            currentToken = '';
+            currentUser = null;
+            localStorage.removeItem('bm_token');
+            localStorage.removeItem('bm_user');
+            renderSession();
+            logResponse('SESSION', 'Cleared', 200, { message: 'Đã xóa session token' }, 0);
+        }
+
+        function logResponse(method, url, status, data, duration) {
+            document.getElementById('resMethod').innerText = method;
+            document.getElementById('resUrl').innerText = url;
+            
+            const badge = document.getElementById('resStatus');
+            badge.innerText = status ? `HTTP ${status}` : 'ERROR';
+            badge.className = 'status-badge ' + (status >= 200 && status < 300 ? 'status-2xx' : (status >= 400 && status < 500 ? 'status-4xx' : 'status-5xx'));
+            
+            document.getElementById('resTime').innerText = duration !== undefined ? `${duration}ms` : '';
+            document.getElementById('jsonViewer').innerText = JSON.stringify(data, null, 2);
+        }
+
+        function clearConsole() {
+            document.getElementById('resMethod').innerText = '-';
+            document.getElementById('resUrl').innerText = '-';
+            document.getElementById('resStatus').innerText = '-';
+            document.getElementById('resStatus').className = 'status-badge';
+            document.getElementById('resTime').innerText = '';
+            document.getElementById('jsonViewer').innerText = '// Đã xóa màn hình console.';
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            event.target.classList.add('active');
+            document.getElementById(tabId).style.display = 'block';
+
+            if (tabId === 'tab-admin') {
+                doListAccounts();
+            }
+        }
+
+        function setLoginFields(u, p) {
+            document.getElementById('loginUsername').value = u;
+            document.getElementById('loginPassword').value = p;
+        }
+
+        async function apiCall(method, endpoint, body = null, requireAuth = true) {
+            const url = getBaseUrl() + endpoint;
+            const headers = { 'Content-Type': 'application/json' };
+            if (requireAuth && currentToken) {
+                headers['Authorization'] = 'Bearer ' + currentToken;
+            }
+
+            const startTime = performance.now();
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: headers,
+                    body: body ? JSON.stringify(body) : null
+                });
+                const duration = Math.round(performance.now() - startTime);
+                let json = {};
+                try { json = await res.json(); } catch(e) { json = { text: await res.text() }; }
+                logResponse(method, endpoint, res.status, json, duration);
+                return { status: res.status, data: json };
+            } catch (err) {
+                const duration = Math.round(performance.now() - startTime);
+                const errData = { error: 'Không thể kết nối đến server backend tại ' + getBaseUrl(), detail: err.message };
+                logResponse(method, endpoint, 0, errData, duration);
+                return { status: 0, data: errData };
+            }
+        }
+
+        // --- CÁC HÀM XỬ LÝ CHỨC NĂNG ---
+
+        async function doLogin() {
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value;
+            const res = await apiCall('POST', '/api/v1/auth/login', { username: u, password: p }, false);
+            if (res.status === 200 && res.data.success && res.data.data.accessToken) {
+                setSession(res.data.data.accessToken, res.data.data.user);
+            }
+        }
+
+        async function doLogout() {
+            const res = await apiCall('POST', '/api/v1/auth/logout', {}, true);
+            clearToken();
+        }
+
+        async function doGetProfile() {
+            const res = await apiCall('GET', '/api/v1/me');
+            if (res.status === 200 && res.data.data) {
+                const d = res.data.data;
+                document.getElementById('profFullName').value = d.fullName || '';
+                document.getElementById('profPhone').value = d.phone || '';
+                document.getElementById('profEmail').value = d.email || '';
+            }
+        }
+
+        async function doUpdateProfile() {
+            const fn = document.getElementById('profFullName').value.trim();
+            const ph = document.getElementById('profPhone').value.trim();
+            const em = document.getElementById('profEmail').value.trim();
+            await apiCall('PUT', '/api/v1/me', { fullName: fn, phone: ph, email: em });
+        }
+
+        async function doChangePassword() {
+            const cur = document.getElementById('cpCurrent').value;
+            const np = document.getElementById('cpNew').value;
+            const cf = document.getElementById('cpConfirm').value;
+            const res = await apiCall('POST', '/api/v1/me/change-password', {
+                currentPassword: cur,
+                newPassword: np,
+                confirmNewPassword: cf
+            });
+            if (res.status === 200 && res.data.success && res.data.data.accessToken) {
+                setSession(res.data.data.accessToken, res.data.data.user);
+                alert('Đổi mật khẩu thành công! Token mới đã được cập nhật.');
+            }
+        }
+
+        async function doCreateAccount() {
+            const u = document.getElementById('accUsername').value.trim();
+            const fn = document.getElementById('accFullName').value.trim();
+            const r = document.getElementById('accRole').value;
+            const p = document.getElementById('accTempPass').value;
+            const ph = document.getElementById('accPhone').value.trim();
+            const em = document.getElementById('accEmail').value.trim();
+
+            const body = { username: u, fullName: fn, role: r, temporaryPassword: p };
+            if (ph) body.phone = ph;
+            if (em) body.email = em;
+
+            const res = await apiCall('POST', '/api/v1/admin/accounts', body);
+            if (res.status === 201) {
+                doListAccounts();
+            }
+        }
+
+        async function doListAccounts() {
+            const kw = document.getElementById('filterKeyword').value.trim();
+            const r = document.getElementById('filterRole').value;
+            let query = `?page=0&size=50`;
+            if (kw) query += `&keyword=${encodeURIComponent(kw)}`;
+            if (r) query += `&role=${encodeURIComponent(r)}`;
+
+            const res = await apiCall('GET', '/api/v1/admin/accounts' + query);
+            const tbody = document.querySelector('#accountTable tbody');
+            tbody.innerHTML = '';
+
+            if (res.status !== 200 || !res.data.data || !res.data.data.content) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444;">Không thể tải danh sách (Có thể bạn chưa đăng nhập hoặc không phải ADMIN)</td></tr>`;
+                return;
+            }
+
+            const accounts = res.data.data.content;
+            if (accounts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Không tìm thấy tài khoản nào</td></tr>`;
+                return;
+            }
+
+            accounts.forEach(a => {
+                const tr = document.createElement('tr');
+                const tagClass = a.status === 'ACTIVE' ? 'tag-active' : (a.status === 'LOCKED' ? 'tag-locked' : 'tag-disabled');
+                tr.innerHTML = `
+                    <td>${a.id}</td>
+                    <td><strong>${a.username}</strong></td>
+                    <td>${a.fullName || ''}</td>
+                    <td><span class="badge" style="background:#475569;">${a.role}</span></td>
+                    <td><span class="tag ${tagClass}">${a.status}</span> ${a.mustChangePassword ? '<small title="Cần đổi pass">⚠️</small>' : ''}</td>
+                    <td>
+                        <button class="btn btn-secondary btn-sm" onclick="toggleAccountStatus(${a.id}, '${a.status}')">${a.status === 'DISABLED' ? 'Kích hoạt' : 'Khóa'}</button>
+                        ${a.status === 'LOCKED' ? `<button class="btn btn-success btn-sm" onclick="unlockAccount(${a.id})">Mở khóa</button>` : ''}
+                        <button class="btn btn-warning btn-sm" onclick="resetPasswordPrompt(${a.id})">Reset pass</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function toggleAccountStatus(id, currentStatus) {
+            const nextStatus = currentStatus === 'DISABLED' ? 'ACTIVE' : 'DISABLED';
+            const res = await apiCall('PATCH', `/api/v1/admin/accounts/${id}/status`, { status: nextStatus, reason: 'Thao tác từ portal' });
+            if (res.status === 200) doListAccounts();
+        }
+
+        async function unlockAccount(id) {
+            const res = await apiCall('POST', `/api/v1/admin/accounts/${id}/unlock`);
+            if (res.status === 200) doListAccounts();
+        }
+
+        async function resetPasswordPrompt(id) {
+            const newP = prompt('Nhập mật khẩu tạm mới (ít nhất 8 ký tự):', 'Reset@12345');
+            if (!newP) return;
+            const res = await apiCall('POST', `/api/v1/admin/accounts/${id}/reset-password`, { temporaryPassword: newP });
+            if (res.status === 200) doListAccounts();
+        }
+
+        // --- CÁC KỊCH BẢN 1-CLICK TEST ---
+
+        async function testLoginAdminDefault() {
+            setLoginFields('admin', 'Admin@12345');
+            await doLogin();
+        }
+
+        async function testChangePasswordAdmin() {
+            if (!currentToken) await testLoginAdminDefault();
+            document.getElementById('cpCurrent').value = 'Admin@12345';
+            document.getElementById('cpNew').value = 'Admin@NewPass!1';
+            document.getElementById('cpConfirm').value = 'Admin@NewPass!1';
+            await doChangePassword();
+        }
+
+        async function testCreateAccountant() {
+            if (!currentToken) await testLoginAdminDefault();
+            document.getElementById('accUsername').value = 'ketoan1';
+            document.getElementById('accFullName').value = 'Kế Toán BlueMoon';
+            document.getElementById('accRole').value = 'ACCOUNTANT';
+            document.getElementById('accTempPass').value = 'Temp@12345';
+            await doCreateAccount();
+        }
+
+        async function testWrongPassword5Times() {
+            clearConsole();
+            alert('Chuẩn bị gửi 5 lần đăng nhập sai liên tiếp cho user "locktest"...');
+            for (let i = 1; i <= 5; i++) {
+                await apiCall('POST', '/api/v1/auth/login', { username: 'locktest', password: 'WrongPassword' + i }, false);
+                await new Promise(r => setTimeout(r, 150));
+            }
+        }
+
+        async function testRbacForbidden() {
+            // Đăng nhập bằng ketoan1 rồi gọi API admin
+            const resLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'ketoan1', password: 'Temp@12345' }, false);
+            if (resLogin.status === 200 && resLogin.data.data.accessToken) {
+                setSession(resLogin.data.data.accessToken, resLogin.data.data.user);
+                alert('Đã đăng nhập thành công với vai trò ACCOUNTANT! Đang gọi GET /admin/accounts...');
+                await apiCall('GET', '/api/v1/admin/accounts');
+            } else {
+                alert('Chưa tạo tài khoản ketoan1. Hãy bấm kịch bản số 4 để tạo trước!');
+            }
+        }
+    </script>
+</body>
+</html>
