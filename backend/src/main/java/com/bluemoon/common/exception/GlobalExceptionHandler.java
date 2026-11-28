@@ -63,6 +63,12 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Phiên đăng nhập không hợp lệ hoặc đã hết hạn"));
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error("Không tìm thấy tài nguyên yêu cầu"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
         log.error("[Exception] Lỗi hệ thống không xác định: {}", ex.getMessage(), ex);

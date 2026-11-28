@@ -48,7 +48,7 @@ public class AuthService {
      * Đăng nhập – UC-AAS-001
      * Triển khai đầy đủ các luồng thay thế và khóa tạm 15 phút
      */
-    @Transactional
+    @Transactional(noRollbackFor = BlueMoonException.class)
     public LoginResponse login(LoginRequest request, String clientIp) {
         String username = request.getUsername();
 

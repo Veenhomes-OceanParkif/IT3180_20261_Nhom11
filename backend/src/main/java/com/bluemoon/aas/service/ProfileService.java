@@ -85,7 +85,7 @@ public class ProfileService {
      * UC-AAS-002, FR-AAS-003, FR-AAS-004
      * Áp dụng chính sách khóa 5 lần sai như UC-AAS-001
      */
-    @Transactional
+    @Transactional(noRollbackFor = BlueMoonException.class)
     public LoginResponse changePassword(Long userId, String username, String role,
                                         ChangePasswordRequest request, String clientIp) {
         UserAccount user = findUserById(userId);

@@ -326,6 +326,7 @@ class AasIntegrationTest {
     @DisplayName("AC01 – Không tồn tại endpoint /register công khai → 404")
     void noPublicRegisterEndpoint() throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
+                .header("Authorization", "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                         "username", "hacker",
