@@ -1,0 +1,259 @@
+### BlueMoon AAS – Sprint 1 HTTP Sample Requests
+### Sử dụng với IntelliJ HTTP Client hoặc tương tự
+### Thay {{baseUrl}} thành http://localhost:8080
+
+@baseUrl = http://localhost:8080
+@adminToken = <<PASTE_ADMIN_TOKEN_AFTER_LOGIN>>
+@accountantToken = <<PASTE_ACCOUNTANT_TOKEN_AFTER_LOGIN>>
+
+###########################################################################
+# UC-AAS-001: Đăng nhập
+###########################################################################
+
+### TC-001-01: Đăng nhập ADMIN mặc định
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@12345"
+}
+
+###
+
+### TC-001-02: Đăng nhập sai mật khẩu → 401
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "WrongPassword"
+}
+
+###
+
+### TC-001-03a: Sai mật khẩu lần 1-4 (Chạy 4 lần)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "locktest",
+  "password": "WrongPassword"
+}
+
+###
+
+### TC-001-03b: Sai mật khẩu lần 5 → Tài khoản bị LOCKED (423)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "locktest",
+  "password": "WrongPassword"
+}
+
+###
+
+### TC-001-05: Đăng xuất
+POST {{baseUrl}}/api/v1/auth/logout
+Authorization: Bearer {{adminToken}}
+
+###########################################################################
+# UC-AAS-002: Thông tin cá nhân & Đổi mật khẩu
+###########################################################################
+
+### TC-002-01: mustChangePassword=true → gọi API khác bị 403
+GET {{baseUrl}}/api/v1/admin/accounts
+Authorization: Bearer <<TOKEN_WITH_MUST_CHANGE_TRUE>>
+
+###
+
+### TC-002-02: Đổi mật khẩu (ADMIN sau lần đăng nhập đầu)
+POST {{baseUrl}}/api/v1/me/change-password
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "currentPassword": "Admin@12345",
+  "newPassword": "Admin@NewPass!1",
+  "confirmNewPassword": "Admin@NewPass!1"
+}
+
+###
+
+### TC-002-03: Mật khẩu mới < 8 ký tự → 400
+POST {{baseUrl}}/api/v1/me/change-password
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "currentPassword": "Admin@12345",
+  "newPassword": "Short",
+  "confirmNewPassword": "Short"
+}
+
+###
+
+### TC-002-05: Xem thông tin cá nhân
+GET {{baseUrl}}/api/v1/me
+Authorization: Bearer {{adminToken}}
+
+###
+
+### TC-002-06: Cập nhật thông tin cá nhân
+PUT {{baseUrl}}/api/v1/me
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "fullName": "Quản trị viên BlueMoon",
+  "phone": "0912345678",
+  "email": "admin@bluemoon.vn"
+}
+
+###
+
+### TC-002-06b: Phone không đúng 10 chữ số → 400
+PUT {{baseUrl}}/api/v1/me
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "fullName": "Test",
+  "phone": "0912",
+  "email": "valid@email.com"
+}
+
+###########################################################################
+# UC-AAS-003: Quản lý tài khoản (ADMIN only)
+###########################################################################
+
+### TC-003-01: Tạo tài khoản ACCOUNTANT
+POST {{baseUrl}}/api/v1/admin/accounts
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "username": "accountant1",
+  "fullName": "Kế toán Nguyễn Văn A",
+  "role": "ACCOUNTANT",
+  "temporaryPassword": "Temp@12345",
+  "phone": "0901234567",
+  "email": "accountant1@bluemoon.vn"
+}
+
+###
+
+### Tạo tài khoản RESIDENT_MANAGER
+POST {{baseUrl}}/api/v1/admin/accounts
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "username": "resident_mgr1",
+  "fullName": "Quản lý cư dân Trần Thị B",
+  "role": "RESIDENT_MANAGER",
+  "temporaryPassword": "Temp@12345"
+}
+
+###
+
+### TC-003-02: Tạo trùng username → 409
+POST {{baseUrl}}/api/v1/admin/accounts
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "username": "accountant1",
+  "fullName": "Trùng lặp",
+  "role": "ACCOUNTANT",
+  "temporaryPassword": "Temp@12345"
+}
+
+###
+
+### TC-003-03: ACCOUNTANT gọi admin API → 403
+GET {{baseUrl}}/api/v1/admin/accounts
+Authorization: Bearer {{accountantToken}}
+
+###
+
+### Lấy danh sách tài khoản (phân trang, lọc)
+GET {{baseUrl}}/api/v1/admin/accounts?page=0&size=20&keyword=accountant&role=ACCOUNTANT
+Authorization: Bearer {{adminToken}}
+
+###
+
+### Chi tiết tài khoản ID=2
+GET {{baseUrl}}/api/v1/admin/accounts/2
+Authorization: Bearer {{adminToken}}
+
+###
+
+### TC-003-04a: Khóa tài khoản (DISABLED)
+PATCH {{baseUrl}}/api/v1/admin/accounts/2/status
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "DISABLED",
+  "reason": "Vi phạm nội quy"
+}
+
+###
+
+### TC-003-04b: Kích hoạt lại tài khoản (ACTIVE)
+PATCH {{baseUrl}}/api/v1/admin/accounts/2/status
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "ACTIVE"
+}
+
+###
+
+### TC-003-06: Mở khóa tài khoản LOCKED
+POST {{baseUrl}}/api/v1/admin/accounts/3/unlock
+Authorization: Bearer {{adminToken}}
+
+###
+
+### TC-003-07: Đặt lại mật khẩu tạm thời
+POST {{baseUrl}}/api/v1/admin/accounts/2/reset-password
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "temporaryPassword": "NewTemp@789"
+}
+
+###
+
+### Cập nhật thông tin tài khoản bởi ADMIN
+PUT {{baseUrl}}/api/v1/admin/accounts/2
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "fullName": "Kế toán Nguyễn Văn A (Cập nhật)",
+  "role": "ACCOUNTANT",
+  "phone": "0987654321",
+  "email": "accountant1_new@bluemoon.vn"
+}
+
+###
+
+### TC-003-05: Chặn DISABLED ADMIN ACTIVE cuối (BR-AAS-007)
+PATCH {{baseUrl}}/api/v1/admin/accounts/1/status
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "DISABLED"
+}
+
+###########################################################################
+# Kiểm tra Audit Log (xem trực tiếp DB)
+# SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50;
+###########################################################################

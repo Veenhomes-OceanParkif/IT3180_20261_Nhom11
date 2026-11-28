@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bluemoon_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: bluemoon_db
+      MYSQL_USER: bluemoon_user
+      MYSQL_PASSWORD: bluemoon_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: bluemoon_backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=bluemoon_db
+      - DB_USERNAME=bluemoon_user
+      - DB_PASSWORD=bluemoon_pass
+      - JWT_SECRET=BlueMoon_JWT_Secret_Key_32_Characters_Min_HS512_2024!
+      - BOOTSTRAP_ADMIN_USERNAME=admin
+      - BOOTSTRAP_ADMIN_PASSWORD=Admin@12345
+      - BOOTSTRAP_ADMIN_FULLNAME=Quản trị viên hệ thống
+      - MAX_FAILED_ATTEMPTS=5
+      - LOCKOUT_DURATION_MINUTES=15
+
+volumes:
+  mysql_data:

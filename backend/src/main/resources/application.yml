@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: bluemoon-backend
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:bluemoon_db}?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME:bluemoon_user}
+    password: ${DB_PASSWORD:bluemoon_pass}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+        default_batch_fetch_size: 100
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+
+# JWT Configuration (NFR-SEC-002)
+app:
+  jwt:
+    secret: ${JWT_SECRET:BlueMoon_JWT_Secret_Key_32_Characters_Min_For_HS512_Algorithm_2024!}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 giờ
+
+  # Lockout policy (BR-AAS-003)
+  security:
+    max-failed-login-attempts: ${MAX_FAILED_ATTEMPTS:5}
+    lockout-duration-minutes: ${LOCKOUT_DURATION_MINUTES:15}
+
+  # Bootstrap ADMIN mặc định (BR-AAS-001)
+  bootstrap:
+    admin:
+      username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin@12345}
+      full-name: ${BOOTSTRAP_ADMIN_FULLNAME:Quản trị viên hệ thống}
+
+# Logging
+logging:
+  level:
+    com.bluemoon: DEBUG
+    org.springframework.security: INFO
+    org.flywaydb: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
