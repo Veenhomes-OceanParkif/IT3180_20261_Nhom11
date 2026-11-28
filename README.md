@@ -6,6 +6,20 @@
 
 ---
 
+## ⚡ Hướng Dẫn Nhanh Cho Dev Mới Clone Về (Bắt đầu trong 1 phút)
+
+> 💡 **Tóm tắt 5 điều cần biết trước khi code:**
+> 1. **Cần cài gì?** Chỉ cần cài đúng 2 thứ: **Java JDK 21** và **Maven 3.9+**. Database **KHÔNG cần cài gì cả** vì mặc định hệ thống đã tích hợp sẵn H2 In-Memory tự tạo bảng và nạp dữ liệu mẫu ban đầu.
+> 2. **Khởi động server:** Nhấp đúp chuột vào file 👉 **`run-backend.bat`** (ở thư mục gốc) là server chạy ngay trên cổng `8080`.
+> 3. **Kiểm thử hệ thống:** Mở trình duyệt vào **`http://localhost:8080`** (hoặc nhấp đúp file **`test-portal.html`**) để test tự động các API và chức năng.
+> 4. **Bắt đầu code module của bạn:**
+>    - Mở thư mục `backend/` bằng IntelliJ IDEA hoặc VS Code.
+>    - Tạo nhánh Git riêng: `git checkout -b feature/<ten_module>` (Ví dụ: `feature/hom`, `feature/fin`).
+>    - **Tuyệt đối không push code trực tiếp lên nhánh `main`**.
+> 5. **Kết nối với module Auth & Audit (AAS):** Đọc file 📘 [docs/AAS_Integration_Guide.md](file:///d:/Code/New%20folder/IT3180_20261_Nhom11/docs/AAS_Integration_Guide.md) để biết cách ghi log `AuditLogger`, phân quyền `@PreAuthorize`, và tích hợp với tài khoản người dùng.
+
+---
+
 ## 🛠️ Yêu Cầu Môi Trường Cài Đặt (Prerequisites)
 
 Các thành viên khi clone mã nguồn dự án về máy cần chuẩn bị các công cụ sau:
