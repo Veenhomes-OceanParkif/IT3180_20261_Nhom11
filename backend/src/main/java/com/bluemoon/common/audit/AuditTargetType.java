@@ -10,6 +10,7 @@ public final class AuditTargetType {
     public static final String USER_ACCOUNT = "USER_ACCOUNT";
     public static final String SYSTEM       = "SYSTEM";
     public static final String UNIT         = "UNIT";
+    public static final String UNIT_PARTY   = "UNIT_PARTY";
     public static final String HOUSEHOLD    = "HOUSEHOLD";
     public static final String RESIDENT     = "RESIDENT";
     public static final String EMPLOYEE     = "EMPLOYEE";

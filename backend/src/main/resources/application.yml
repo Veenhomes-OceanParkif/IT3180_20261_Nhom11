@@ -27,6 +27,14 @@ app:
       password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin@12345}
       full-name: ${BOOTSTRAP_ADMIN_FULLNAME:Quản trị viên hệ thống}
 
+  # Cấu hình HOM & Mã hóa CCCD (NFR-SEC-004, BR-HOM-001)
+  hom:
+    unit-code-regex: ${HOM_UNIT_CODE_REGEX:^[A-Z]\d{3,4}$}
+  crypto:
+    national-id:
+      aes-key: ${NATIONAL_ID_AES_KEY:BlueMoon-DEV-AES-key-change-me-in-production}
+      hmac-key: ${NATIONAL_ID_HMAC_KEY:BlueMoon-DEV-HMAC-key-change-me-in-production}
+
 # Logging
 logging:
   level:
