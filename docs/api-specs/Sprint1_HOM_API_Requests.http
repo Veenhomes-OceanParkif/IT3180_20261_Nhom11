@@ -1,0 +1,178 @@
+### ====================================================================
+### BlueMoon – Module HOM (Sprint 1) API Requests
+### Yêu cầu: chạy backend ở http://localhost:8080, đăng nhập tài khoản RESIDENT_MANAGER
+### ====================================================================
+
+@baseUrl = http://localhost:8080
+@token = <PASTE_JWT_TOKEN_HERE>
+
+### 1. Đăng nhập tài khoản quản lý cư dân mặc định (profile dev)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "quanly1",
+  "password": "Default@123"
+}
+
+### 2. Tạo căn hộ mới (UC-HOM-001)
+POST {{baseUrl}}/api/v1/hom/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitCode": "A1205",
+  "unitType": "APARTMENT",
+  "floorNumber": 12,
+  "areaM2": 85.50
+}
+
+### 3. Tra cứu căn hộ có lọc & phân trang (UC-HOM-007)
+GET {{baseUrl}}/api/v1/hom/units?floorNumber=12&occupied=false&page=0&size=20
+Authorization: Bearer {{token}}
+
+### 4. Xuất danh sách căn hộ ra Excel (.xlsx)
+GET {{baseUrl}}/api/v1/hom/units/export
+Authorization: Bearer {{token}}
+
+### 5. Cập nhật thông tin căn hộ
+PUT {{baseUrl}}/api/v1/hom/units/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitType": "APARTMENT",
+  "floorNumber": 12,
+  "areaM2": 88.00
+}
+
+### 6. Ghi nhận chủ sở hữu căn hộ (UC-HOM-002)
+POST {{baseUrl}}/api/v1/hom/units/1/parties
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "partyRole": "OWNER",
+  "fullName": "Nguyễn Văn B",
+  "nationalId": "001085001234",
+  "phone": "0901234567",
+  "email": "b.nv@mail.com",
+  "validFrom": "2024-01-10"
+}
+
+### 7. Tạo hộ gia đình kèm chủ hộ (UC-HOM-003)
+POST {{baseUrl}}/api/v1/hom/households
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitId": 1,
+  "householdCode": "HH-A1205-02",
+  "startedOn": "2025-03-01",
+  "head": {
+    "fullName": "Trần Thị C",
+    "dateOfBirth": "1988-05-12",
+    "gender": "FEMALE",
+    "nationalId": "001088001234",
+    "phone": "0912345678",
+    "hometown": "Hà Nội",
+    "occupation": "Kỹ sư"
+  }
+}
+
+### 8. Thêm nhân khẩu vào hộ (UC-HOM-005)
+POST {{baseUrl}}/api/v1/hom/households/1/residents
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "Lê Văn D",
+  "dateOfBirth": "1986-09-30",
+  "gender": "MALE",
+  "nationalId": "001086005678",
+  "phone": "0988777666",
+  "relationshipToHead": "Chồng",
+  "residenceType": "PERMANENT",
+  "joinedOn": "2025-03-01"
+}
+
+### 9. Thay đổi chủ hộ (UC-HOM-004)
+POST {{baseUrl}}/api/v1/hom/households/1/change-head
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "newHeadResidentId": 2,
+  "effectiveDate": "2026-12-01",
+  "reason": "Thay đổi người đại diện",
+  "memberRelationships": {
+    "1": "Vợ"
+  }
+}
+
+### 10. Ghi nhận tạm trú >= 30 ngày (UC-HOM-006)
+POST {{baseUrl}}/api/v1/hom/memberships/2/temporary-residences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "startDate": "2026-09-01",
+  "endDate": "2026-10-15",
+  "note": "Tạm trú ngắn hạn"
+}
+
+### 11. Ghi nhận tạm vắng > 3 tháng (UC-HOM-006)
+POST {{baseUrl}}/api/v1/hom/memberships/2/temporary-absences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Đi công tác dài ngày",
+  "startDate": "2026-11-01",
+  "expectedEndDate": "2027-03-01"
+}
+
+### 12. Ghi nhận ngày về thực tế của tạm vắng
+PUT {{baseUrl}}/api/v1/hom/temporary-absences/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "actualEndDate": "2027-02-15"
+}
+
+### 13. Tra cứu nhân khẩu theo CCCD chính xác (UC-HOM-007)
+GET {{baseUrl}}/api/v1/hom/residents?nationalId=001088001234
+Authorization: Bearer {{token}}
+
+### 14. Chuyển hộ nhân khẩu (UC-HOM-005 LC3)
+POST {{baseUrl}}/api/v1/hom/residents/1/transfer
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "targetHouseholdId": 2,
+  "effectiveDate": "2026-11-20",
+  "relationshipToHead": "Thành viên"
+}
+
+### 15. Ghi nhận chuyển đi / qua đời (UC-HOM-005 LC2)
+POST {{baseUrl}}/api/v1/hom/residents/2/lifecycle
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "targetStatus": "MOVED_OUT",
+  "effectiveDate": "2026-11-25",
+  "reason": "Chuyển nơi cư trú"
+}
+
+### 16. Kết thúc cư trú hộ gia đình (UC-HOM-003 LC2)
+POST {{baseUrl}}/api/v1/hom/households/1/end
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "endedOn": "2026-11-26",
+  "reason": "Cả hộ đã chuyển đi"
+}
