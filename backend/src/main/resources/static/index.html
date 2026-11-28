@@ -618,14 +618,31 @@
         }
 
         async function testRbacForbidden() {
-            // Đăng nhập bằng ketoan1 rồi gọi API admin
-            const resLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'ketoan1', password: 'Temp@12345' }, false);
+            // 1. Đăng nhập bằng ketoan1 (thử pass gốc Temp@12345 hoặc pass mới Accountant@New1)
+            let resLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'ketoan1', password: 'Temp@12345' }, false);
+            if (resLogin.status !== 200) {
+                resLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'ketoan1', password: 'Accountant@New1' }, false);
+            }
+
             if (resLogin.status === 200 && resLogin.data.data.accessToken) {
                 setSession(resLogin.data.data.accessToken, resLogin.data.data.user);
-                alert('Đã đăng nhập thành công với vai trò ACCOUNTANT! Đang gọi GET /admin/accounts...');
+                
+                // 2. Theo BR-AAS-004, nếu chưa đổi mật khẩu thì phải đổi mật khẩu trước
+                if (resLogin.data.data.user.mustChangePassword) {
+                    const cpRes = await apiCall('POST', '/api/v1/me/change-password', {
+                        currentPassword: 'Temp@12345',
+                        newPassword: 'Accountant@New1',
+                        confirmNewPassword: 'Accountant@New1'
+                    });
+                    if (cpRes.status === 200 && cpRes.data.data.accessToken) {
+                        setSession(cpRes.data.data.accessToken, cpRes.data.data.user);
+                    }
+                }
+
+                // 3. Gọi API Admin bằng token Kế toán -> Nhận 403 Forbidden do RBAC phân quyền
                 await apiCall('GET', '/api/v1/admin/accounts');
             } else {
-                alert('Chưa tạo tài khoản ketoan1. Hãy bấm kịch bản số 4 để tạo trước!');
+                alert('Chưa tạo tài khoản ketoan1. Hãy bấm nút kịch bản số 4 để tạo trước!');
             }
         }
     </script>
