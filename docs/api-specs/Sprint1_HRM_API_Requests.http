@@ -1,0 +1,213 @@
+### ============================================================
+### Sprint 1 - HRM API Requests (UC-HRM-001, FR-HRM-004)
+### Chỉ ADMIN. Chạy backend trước: run-backend.bat
+### ============================================================
+
+@baseUrl = http://localhost:8080/api/v1
+
+### 1. Đăng nhập ADMIN (lấy token)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@12345"
+}
+
+###
+@token = {{login.response.body.data.accessToken}}
+
+### ---------------- Danh mục ----------------
+
+### 2. Thêm bộ phận
+# @name createDepartment
+POST {{baseUrl}}/hrm/departments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "KT",
+  "name": "Kỹ thuật"
+}
+
+###
+@departmentId = {{createDepartment.response.body.data.id}}
+
+### 3. Danh sách bộ phận
+GET {{baseUrl}}/hrm/departments
+Authorization: Bearer {{token}}
+
+### 4. Sửa bộ phận
+PUT {{baseUrl}}/hrm/departments/{{departmentId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "KT",
+  "name": "Kỹ thuật vận hành"
+}
+
+### 5. Thêm chức danh
+# @name createJobPosition
+POST {{baseUrl}}/hrm/job-positions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "NVKT",
+  "name": "Nhân viên kỹ thuật"
+}
+
+###
+@jobPositionId = {{createJobPosition.response.body.data.id}}
+
+### 6. Danh sách chức danh
+GET {{baseUrl}}/hrm/job-positions
+Authorization: Bearer {{token}}
+
+### 7. Sửa chức danh
+PUT {{baseUrl}}/hrm/job-positions/{{jobPositionId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "NVKT",
+  "name": "Nhân viên kỹ thuật cao cấp"
+}
+
+### ---------------- Hồ sơ nhân sự ----------------
+
+### 8. Thêm hồ sơ (201)
+# @name createEmployee
+POST {{baseUrl}}/hrm/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeCode": "NV-0012",
+  "fullName": "Phạm Văn Cường",
+  "dateOfBirth": "1990-03-12",
+  "nationalId": "001090012345",
+  "phone": "0987654321",
+  "email": "cuong.pv@bluemoon.vn",
+  "departmentId": {{departmentId}},
+  "jobPositionId": {{jobPositionId}},
+  "status": "WORKING",
+  "hiredOn": "2024-01-15"
+}
+
+###
+@employeeId = {{createEmployee.response.body.data.id}}
+
+### 9. Thêm trùng mã nhân viên (409)
+POST {{baseUrl}}/hrm/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeCode": "NV-0012",
+  "fullName": "Người Khác",
+  "dateOfBirth": "1991-01-01",
+  "nationalId": "001091000001",
+  "phone": "0911111111",
+  "departmentId": {{departmentId}},
+  "jobPositionId": {{jobPositionId}}
+}
+
+### 10. Thêm trùng CCCD (409)
+POST {{baseUrl}}/hrm/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeCode": "NV-0013",
+  "fullName": "Người Khác",
+  "dateOfBirth": "1991-01-01",
+  "nationalId": "001090012345",
+  "phone": "0911111111",
+  "departmentId": {{departmentId}},
+  "jobPositionId": {{jobPositionId}}
+}
+
+### 11. SĐT sai định dạng (400)
+POST {{baseUrl}}/hrm/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeCode": "NV-0014",
+  "fullName": "Sai SĐT",
+  "dateOfBirth": "1991-01-01",
+  "nationalId": "001091000002",
+  "phone": "123",
+  "departmentId": {{departmentId}},
+  "jobPositionId": {{jobPositionId}}
+}
+
+### 12. Bộ phận không tồn tại (400)
+POST {{baseUrl}}/hrm/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeCode": "NV-0015",
+  "fullName": "Sai bộ phận",
+  "dateOfBirth": "1991-01-01",
+  "nationalId": "001091000003",
+  "phone": "0922222222",
+  "departmentId": 999999,
+  "jobPositionId": {{jobPositionId}}
+}
+
+### 13. Tra cứu theo tên / mã
+GET {{baseUrl}}/hrm/employees?keyword=cuong&page=0&size=20
+Authorization: Bearer {{token}}
+
+### 14. Tra cứu theo CCCD (khớp chính xác)
+GET {{baseUrl}}/hrm/employees?nationalId=001090012345
+Authorization: Bearer {{token}}
+
+### 15. Lọc theo trạng thái
+GET {{baseUrl}}/hrm/employees?status=WORKING
+Authorization: Bearer {{token}}
+
+### 16. Chi tiết
+GET {{baseUrl}}/hrm/employees/{{employeeId}}
+Authorization: Bearer {{token}}
+
+### 17. Cập nhật từng phần (đổi trạng thái nghỉ phép)
+PUT {{baseUrl}}/hrm/employees/{{employeeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "phone": "0912345678",
+  "status": "ON_LEAVE"
+}
+
+### 18. Xóa mềm (chuyển RESIGNED)
+DELETE {{baseUrl}}/hrm/employees/{{employeeId}}
+Authorization: Bearer {{token}}
+
+### ---------------- Phân quyền ----------------
+
+### 19. Không có token (401)
+GET {{baseUrl}}/hrm/employees
+
+### 20. Đăng nhập quanly1 (RESIDENT_MANAGER)
+# @name loginManager
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "quanly1",
+  "password": "Default@123"
+}
+
+###
+@managerToken = {{loginManager.response.body.data.accessToken}}
+
+### 21. Role khác ADMIN gọi HRM (403, sau khi quanly1 đã đổi mật khẩu lần đầu)
+GET {{baseUrl}}/hrm/employees
+Authorization: Bearer {{managerToken}}
