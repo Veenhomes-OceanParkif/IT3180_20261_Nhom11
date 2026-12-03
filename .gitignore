@@ -3,6 +3,9 @@
 tools/
 *.ps1
 
+# Local comprehensive test suite
+local-tests/
+
 # Compiled class files
 *.class
 

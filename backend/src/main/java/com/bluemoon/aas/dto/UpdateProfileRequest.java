@@ -16,7 +16,7 @@ public class UpdateProfileRequest {
     @Size(min = 1, max = 150, message = "Họ và tên phải từ 1 đến 150 ký tự")
     private String fullName;
 
-    @Pattern(regexp = "^\\d{10}$", message = "Số điện thoại phải đúng 10 chữ số")
+    @Pattern(regexp = "^$|^\\d{10}$", message = "Số điện thoại phải đúng 10 chữ số")
     private String phone;
 
     @Email(message = "Địa chỉ email không hợp lệ")
