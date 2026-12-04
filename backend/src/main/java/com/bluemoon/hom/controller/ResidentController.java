@@ -59,7 +59,7 @@ public class ResidentController {
     }
 
     @PostMapping("/households/{householdId}/residents")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<ResidentResponse>> addResident(
             @PathVariable Long householdId,
             @Valid @RequestBody ResidentCreateRequest request,
@@ -74,7 +74,7 @@ public class ResidentController {
     }
 
     @PutMapping("/residents/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<ResidentResponse>> updateResident(
             @PathVariable Long id,
             @Valid @RequestBody ResidentUpdateRequest request,
@@ -88,7 +88,7 @@ public class ResidentController {
     }
 
     @PostMapping("/residents/{id}/lifecycle")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<ResidentResponse>> changeLifecycle(
             @PathVariable Long id,
             @Valid @RequestBody ResidentLifecycleRequest request,
@@ -102,7 +102,7 @@ public class ResidentController {
     }
 
     @PostMapping("/residents/{id}/transfer")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<ResidentResponse>> transferResident(
             @PathVariable Long id,
             @Valid @RequestBody ResidentTransferRequest request,

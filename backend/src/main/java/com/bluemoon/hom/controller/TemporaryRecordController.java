@@ -32,7 +32,7 @@ public class TemporaryRecordController {
     }
 
     @PostMapping("/memberships/{membershipId}/temporary-residences")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<TemporaryRecordsResponse.TemporaryResidenceItem>> addTempResidence(
             @PathVariable Long membershipId,
             @Valid @RequestBody TemporaryResidenceRequest request,
@@ -47,7 +47,7 @@ public class TemporaryRecordController {
     }
 
     @PutMapping("/temporary-residences/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<TemporaryRecordsResponse.TemporaryResidenceItem>> updateTempResidence(
             @PathVariable Long id,
             @Valid @RequestBody TemporaryResidenceUpdateRequest request,
@@ -61,7 +61,7 @@ public class TemporaryRecordController {
     }
 
     @PostMapping("/memberships/{membershipId}/temporary-absences")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<TemporaryRecordsResponse.TemporaryAbsenceItem>> addTempAbsence(
             @PathVariable Long membershipId,
             @Valid @RequestBody TemporaryAbsenceRequest request,
@@ -76,7 +76,7 @@ public class TemporaryRecordController {
     }
 
     @PutMapping("/temporary-absences/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<TemporaryRecordsResponse.TemporaryAbsenceItem>> updateTempAbsence(
             @PathVariable Long id,
             @Valid @RequestBody TemporaryAbsenceUpdateRequest request,
