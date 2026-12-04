@@ -11,4 +11,9 @@ public class DefaultFinanceDebtCheckProvider implements FinanceDebtCheckProvider
     public boolean hasUnpaidDebt(Long householdId) {
         return false;
     }
+
+    @Override
+    public boolean hasUnitCharges(Long unitId) {
+        return false;
+    }
 }
