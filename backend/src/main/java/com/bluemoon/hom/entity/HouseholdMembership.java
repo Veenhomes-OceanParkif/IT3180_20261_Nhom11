@@ -27,8 +27,8 @@ public class HouseholdMembership {
     private String relationshipToHead;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "residence_type", nullable = false, length = 20)
-    private ResidenceType residenceType = ResidenceType.PERMANENT;
+    @Column(name = "residence_type", nullable = false, length = 30)
+    private ResidenceType residenceType = ResidenceType.PERMANENT_RESIDENCE;
 
     @Column(name = "joined_on", nullable = false)
     private LocalDate joinedOn;

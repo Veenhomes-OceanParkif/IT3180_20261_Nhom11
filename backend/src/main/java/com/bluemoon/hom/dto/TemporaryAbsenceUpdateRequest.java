@@ -15,6 +15,6 @@ public class TemporaryAbsenceUpdateRequest {
 
     private LocalDate expectedEndDate;
 
-    /** Ghi nhận ngày về thực tế -> trả ResidenceType về PERMANENT. */
+    /** Ghi nhận ngày về thực tế -> trả ResidenceType về PERMANENT_RESIDENCE. */
     private LocalDate actualEndDate;
 }

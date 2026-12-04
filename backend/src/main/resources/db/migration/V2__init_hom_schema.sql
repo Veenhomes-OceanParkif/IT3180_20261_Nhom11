@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS residents (
     hometown          VARCHAR(150) NULL,
     occupation        VARCHAR(100) NULL,
     phone             VARCHAR(15)  NULL,
+    email             VARCHAR(150) NULL,
     lifecycle_status  VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE' COMMENT 'ACTIVE | MOVED_OUT | DECEASED',
     created_at        DATETIME(6)  NOT NULL,
     updated_at        DATETIME(6)  NOT NULL,
@@ -91,13 +92,13 @@ CREATE TABLE IF NOT EXISTS household_memberships (
     household_id         BIGINT      NOT NULL,
     resident_id          BIGINT      NOT NULL,
     relationship_to_head VARCHAR(50) NOT NULL,
-    residence_type       VARCHAR(20) NOT NULL DEFAULT 'PERMANENT' COMMENT 'PERMANENT | TEMP_RESIDENCE | TEMP_ABSENCE',
+    residence_type       VARCHAR(30) NOT NULL DEFAULT 'PERMANENT_RESIDENCE' COMMENT 'PERMANENT_RESIDENCE | TEMPORARY_RESIDENCE | TEMPORARY_ABSENCE',
     joined_on            DATE        NOT NULL,
     left_on              DATE        NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_memberships_household FOREIGN KEY (household_id) REFERENCES households (id) ON DELETE RESTRICT,
     CONSTRAINT fk_memberships_resident FOREIGN KEY (resident_id) REFERENCES residents (id) ON DELETE RESTRICT,
-    CONSTRAINT chk_memberships_residence CHECK (residence_type IN ('PERMANENT', 'TEMP_RESIDENCE', 'TEMP_ABSENCE'))
+    CONSTRAINT chk_memberships_residence CHECK (residence_type IN ('PERMANENT_RESIDENCE', 'TEMPORARY_RESIDENCE', 'TEMPORARY_ABSENCE'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Thành viên hộ';
 CREATE INDEX idx_memberships_household ON household_memberships (household_id, left_on);
 CREATE INDEX idx_memberships_resident ON household_memberships (resident_id, left_on);
