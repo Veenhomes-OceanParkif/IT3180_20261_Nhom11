@@ -4,6 +4,7 @@ import com.bluemoon.common.audit.AuditActionType;
 import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.crypto.NationalIdCrypto;
 import com.bluemoon.common.exception.BlueMoonException;
+import com.bluemoon.common.integration.FinanceDebtCheckProvider;
 import com.bluemoon.hom.dto.UnitCreateRequest;
 import com.bluemoon.hom.dto.UnitResponse;
 import com.bluemoon.hom.dto.UnitUpdateRequest;
@@ -37,6 +38,7 @@ class UnitServiceTest {
     @Mock private ResidentRepository residentRepository;
     @Mock private UnitPartyRepository unitPartyRepository;
     @Mock private NationalIdCrypto nationalIdCrypto;
+    @Mock private FinanceDebtCheckProvider financeDebtCheckProvider;
     @Mock private AuditLogger auditLogger;
 
     @InjectMocks
@@ -124,6 +126,50 @@ class UnitServiceTest {
         when(householdRepository.findByUnitIdAndStatus(eq(1L), any())).thenReturn(Optional.empty());
 
         UnitResponse res = unitService.updateUnit(1L, req, 10L, "quanly1", "RESIDENT_MANAGER", "127.0.0.1");
+
+        assertThat(res.getWarning()).contains("snapshot");
+    }
+
+    @Test
+    @DisplayName("Xóa mềm Unit chưa có hộ nhưng đã phát sinh Charge → từ chối 409 Conflict")
+    void deactivateUnit_withCharges_throwsConflict() {
+        Unit unit = new Unit();
+        unit.setId(2L);
+        unit.setUnitCode("A1206");
+        unit.setActive(true);
+
+        when(unitRepository.findById(2L)).thenReturn(Optional.of(unit));
+        when(householdRepository.existsByUnitId(2L)).thenReturn(false);
+        when(financeDebtCheckProvider.hasUnitCharges(2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> unitService.deactivateUnit(2L, 10L, "quanly1", "RESIDENT_MANAGER", "127.0.0.1"))
+                .isInstanceOf(BlueMoonException.class)
+                .extracting("status").isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    @DisplayName("Cập nhật diện tích Unit đã có Charge → trả kèm cảnh báo snapshot")
+    void updateUnit_areaChangedWithCharges_returnsWarning() {
+        Unit unit = new Unit();
+        unit.setId(2L);
+        unit.setUnitCode("A1206");
+        unit.setUnitType(UnitType.APARTMENT);
+        unit.setFloorNumber(12);
+        unit.setAreaM2(new BigDecimal("70.00"));
+        unit.setActive(true);
+
+        UnitUpdateRequest req = new UnitUpdateRequest();
+        req.setUnitType(UnitType.APARTMENT);
+        req.setFloorNumber(12);
+        req.setAreaM2(new BigDecimal("75.00"));
+
+        when(unitRepository.findById(2L)).thenReturn(Optional.of(unit));
+        when(householdRepository.existsByUnitId(2L)).thenReturn(false);
+        when(financeDebtCheckProvider.hasUnitCharges(2L)).thenReturn(true);
+        when(unitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(householdRepository.findByUnitIdAndStatus(eq(2L), any())).thenReturn(Optional.empty());
+
+        UnitResponse res = unitService.updateUnit(2L, req, 10L, "quanly1", "RESIDENT_MANAGER", "127.0.0.1");
 
         assertThat(res.getWarning()).contains("snapshot");
     }

@@ -10,6 +10,7 @@ import com.bluemoon.common.integration.HouseholdQueryService;
 import com.bluemoon.hom.entity.Resident;
 import com.bluemoon.hom.repository.ResidentHistoryRepository;
 import com.bluemoon.hom.repository.ResidentRepository;
+import com.bluemoon.hom.service.TemporaryAlertService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
@@ -51,6 +52,7 @@ class HomIntegrationTest {
     @Autowired ResidentRepository residentRepository;
     @Autowired ResidentHistoryRepository residentHistoryRepository;
     @Autowired HouseholdQueryService householdQueryService;
+    @Autowired TemporaryAlertService temporaryAlertService;
     @Autowired JdbcTemplate jdbcTemplate;
 
     static String rmToken;
@@ -96,11 +98,12 @@ class HomIntegrationTest {
 
     @Test
     @Order(1)
-    @DisplayName("Security – Chưa đăng nhập gọi API HOM → 401; ACCOUNTANT gọi POST bị chặn 403")
+    @DisplayName("Security – Chưa đăng nhập → 401; cả ACCOUNTANT và ADMIN gọi API ghi HOM đều bị chặn 403; ADMIN được xem")
     void security_unauthenticatedAndRbac() throws Exception {
         mockMvc.perform(get("/api/v1/hom/units"))
                 .andExpect(status().isUnauthorized());
 
+        // ACCOUNTANT gọi POST bị chặn 403
         mockMvc.perform(post("/api/v1/hom/units")
                         .header("Authorization", "Bearer " + accToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -110,6 +113,86 @@ class HomIntegrationTest {
                                 "floorNumber", 1,
                                 "areaM2", 65.00))))
                 .andExpect(status().isForbidden());
+
+        // Tạo tạm ADMIN riêng để kiểm thử RBAC rồi dọn ngay trong finally để không ảnh hưởng BR-AAS-007 của AasIntegrationTest
+        UserAccount adm = userAccountRepository.save(UserAccount.builder()
+                .username("hom_admin_rbac")
+                .passwordHash(passwordEncoder.encode("AdmPass@123"))
+                .fullName("Quản trị viên HOM Test")
+                .role(UserRole.ADMIN)
+                .status(UserStatus.ACTIVE)
+                .mustChangePassword(false)
+                .build());
+        String adminToken = jwtTokenProvider.generateToken(adm.getId(), adm.getUsername(), adm.getRole().name(), false);
+        try {
+            // ADMIN chỉ được xem/xuất (UC-HOM-001 LC4), gọi các API ghi phải bị chặn 403
+            mockMvc.perform(get("/api/v1/hom/units")
+                            .header("Authorization", "Bearer " + adminToken))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(post("/api/v1/hom/units")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "unitCode", "B0101",
+                                    "unitType", "APARTMENT",
+                                    "floorNumber", 1,
+                                    "areaM2", 65.00))))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/v1/hom/units/1/parties")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "partyRole", "OWNER",
+                                    "fullName", "Admin Test",
+                                    "validFrom", "2025-01-01"))))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/v1/hom/households")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "unitId", 1,
+                                    "householdCode", "HH-ADM",
+                                    "startedOn", "2025-01-01",
+                                    "head", Map.of(
+                                            "fullName", "Admin",
+                                            "dateOfBirth", "1990-01-01",
+                                            "gender", "MALE",
+                                            "nationalId", "001090001111",
+                                            "phone", "0911222333")))))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/v1/hom/households/1/change-head")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "newHeadResidentId", 2,
+                                    "effectiveDate", "2026-01-01"))))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/v1/hom/households/1/residents")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "fullName", "Test",
+                                    "dateOfBirth", "2000-01-01",
+                                    "gender", "MALE",
+                                    "relationshipToHead", "Con",
+                                    "residenceType", "PERMANENT_RESIDENCE"))))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/api/v1/hom/memberships/1/temporary-residences")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "startDate", "2026-09-01",
+                                    "endDate", "2026-10-15"))))
+                    .andExpect(status().isForbidden());
+        } finally {
+            userAccountRepository.deleteById(adm.getId());
+        }
     }
 
     @Test
@@ -230,8 +313,41 @@ class HomIntegrationTest {
 
     @Test
     @Order(4)
-    @DisplayName("UC-HOM-003 & NFR-SEC-004 – Tạo hộ gia đình kèm chủ hộ; mã hóa CCCD; chặn tạo hộ ACTIVE thứ 2 và chặn xóa Unit")
+    @DisplayName("UC-HOM-003 & NFR-SEC-004 – Tạo hộ gia đình (bắt buộc SĐT chủ hộ 10 số, hỗ trợ email); mã hóa CCCD; chặn tạo hộ ACTIVE thứ 2")
     void household_createAndConstraints() throws Exception {
+        // Thiếu SĐT chủ hộ → 400 Bad Request
+        mockMvc.perform(post("/api/v1/hom/households")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "unitId", unitA1205Id,
+                                "householdCode", "HH-A1205-ERR",
+                                "startedOn", "2025-03-01",
+                                "head", Map.of(
+                                        "fullName", "Trần Thị C",
+                                        "dateOfBirth", "1988-05-12",
+                                        "gender", "FEMALE",
+                                        "nationalId", "001088001234",
+                                        "phone", "")))))
+                .andExpect(status().isBadRequest());
+
+        // Email chủ hộ sai định dạng → 400 Bad Request
+        mockMvc.perform(post("/api/v1/hom/households")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "unitId", unitA1205Id,
+                                "householdCode", "HH-A1205-ERR",
+                                "startedOn", "2025-03-01",
+                                "head", Map.of(
+                                        "fullName", "Trần Thị C",
+                                        "dateOfBirth", "1988-05-12",
+                                        "gender", "FEMALE",
+                                        "nationalId", "001088001234",
+                                        "phone", "0912345678",
+                                        "email", "not-an-email")))))
+                .andExpect(status().isBadRequest());
+
         Map<String, Object> body = Map.of(
                 "unitId", unitA1205Id,
                 "householdCode", "HH-A1205-02",
@@ -242,6 +358,7 @@ class HomIntegrationTest {
                         "gender", "FEMALE",
                         "nationalId", "001088001234",
                         "phone", "0912345678",
+                        "email", "c.tt@mail.com",
                         "hometown", "Hà Nội",
                         "occupation", "Kỹ sư"
                 ));
@@ -253,15 +370,18 @@ class HomIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.householdCode").value("HH-A1205-02"))
                 .andExpect(jsonPath("$.data.currentHeadName").value("Trần Thị C"))
+                .andExpect(jsonPath("$.data.currentHeadPhone").value("0912345678"))
+                .andExpect(jsonPath("$.data.currentHeadEmail").value("c.tt@mail.com"))
                 .andReturn();
 
         JsonNode data = objectMapper.readTree(res.getResponse().getContentAsString()).path("data");
         household1Id = data.path("id").asLong();
         headResidentId = data.path("currentHeadResidentId").asLong();
 
-        // NFR-SEC-004: DB không lưu CCCD plaintext
+        // NFR-SEC-004: DB không lưu CCCD plaintext; lưu email chủ hộ
         Resident headEntity = residentRepository.findById(headResidentId).orElseThrow();
         assertThat(headEntity.getNationalIdLast4()).isEqualTo("1234");
+        assertThat(headEntity.getEmail()).isEqualTo("c.tt@mail.com");
         assertThat(new String(headEntity.getNationalIdEnc(), StandardCharsets.UTF_8)).doesNotContain("001088001234");
 
         // BR-HOM-003: Không cho tạo thêm Household ACTIVE trên cùng Unit
@@ -276,7 +396,8 @@ class HomIntegrationTest {
                                         "fullName", "Người Thứ Hai",
                                         "dateOfBirth", "1990-01-01",
                                         "gender", "MALE",
-                                        "nationalId", "001090009999")))))
+                                        "nationalId", "001090009999",
+                                        "phone", "0909999999")))))
                 .andExpect(status().isConflict());
 
         // Unit đã có hộ → không cho deactivate
@@ -299,10 +420,13 @@ class HomIntegrationTest {
                                 "gender", "MALE",
                                 "nationalId", "001086005678",
                                 "phone", "0988777666",
+                                "email", "d.lv@mail.com",
                                 "relationshipToHead", "Chồng",
-                                "residenceType", "PERMANENT",
+                                "residenceType", "PERMANENT_RESIDENCE",
                                 "joinedOn", "2025-03-01"))))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.residenceType").value("PERMANENT_RESIDENCE"))
+                .andExpect(jsonPath("$.data.email").value("d.lv@mail.com"))
                 .andReturn();
         JsonNode spouseData = objectMapper.readTree(rSpouse.getResponse().getContentAsString()).path("data");
         spouseResidentId = spouseData.path("id").asLong();
@@ -317,7 +441,7 @@ class HomIntegrationTest {
                                 "dateOfBirth", "2018-02-02",
                                 "gender", "MALE",
                                 "relationshipToHead", "Con",
-                                "residenceType", "PERMANENT",
+                                "residenceType", "PERMANENT_RESIDENCE",
                                 "joinedOn", "2025-03-01"))))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -333,7 +457,7 @@ class HomIntegrationTest {
                                 "gender", "MALE",
                                 "nationalId", "001086005678",
                                 "relationshipToHead", "Khác",
-                                "residenceType", "PERMANENT"))))
+                                "residenceType", "PERMANENT_RESIDENCE"))))
                 .andExpect(status().isConflict());
 
         // UC-HOM-004: Đổi chủ hộ từ Trần Thị C sang Lê Văn D
@@ -407,7 +531,7 @@ class HomIntegrationTest {
                 .andReturn();
         tempAbsId = objectMapper.readTree(taRes.getResponse().getContentAsString()).path("data").path("id").asLong();
 
-        // Ghi nhận ngày về thực tế → trả residenceType về PERMANENT
+        // Ghi nhận ngày về thực tế → trả residenceType về PERMANENT_RESIDENCE
         mockMvc.perform(put("/api/v1/hom/temporary-absences/" + tempAbsId)
                         .header("Authorization", "Bearer " + rmToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -417,7 +541,22 @@ class HomIntegrationTest {
         mockMvc.perform(get("/api/v1/hom/memberships/" + spouseMembershipId + "/temporary-records")
                         .header("Authorization", "Bearer " + rmToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.currentResidenceType").value("PERMANENT"));
+                .andExpect(jsonPath("$.data.currentResidenceType").value("PERMANENT_RESIDENCE"));
+
+        // Kết thúc sớm tạm trú → trả residenceType về PERMANENT_RESIDENCE
+        mockMvc.perform(put("/api/v1/hom/temporary-residences/" + tempResId)
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "startDate", "2026-09-01",
+                                "endDate", "2026-09-10",
+                                "endEarly", true))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/hom/memberships/" + spouseMembershipId + "/temporary-records")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.currentResidenceType").value("PERMANENT_RESIDENCE"));
     }
 
     @Test
@@ -488,7 +627,8 @@ class HomIntegrationTest {
                                         "fullName", "Phạm Văn X",
                                         "dateOfBirth", "1980-01-01",
                                         "gender", "MALE",
-                                        "nationalId", "001080007777")))))
+                                        "nationalId", "001080007777",
+                                        "phone", "0908888888")))))
                 .andExpect(status().isCreated())
                 .andReturn();
         household2Id = objectMapper.readTree(hh2.getResponse().getContentAsString()).path("data").path("id").asLong();
@@ -511,7 +651,7 @@ class HomIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("endedOn", "2026-11-20"))))
                 .andExpect(status().isConflict());
 
-        // Lê Văn D (đang là chủ hộ) chuyển đi mà không truyền newHeadResidentId khi còn con → 409
+        // UC-HOM-004 LC1: Lê Văn D (đang là chủ hộ) chuyển đi khi còn con mà CHƯA xác nhận → 409
         mockMvc.perform(post("/api/v1/hom/residents/" + spouseResidentId + "/lifecycle")
                         .header("Authorization", "Bearer " + rmToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -519,18 +659,38 @@ class HomIntegrationTest {
                                 "targetStatus", "MOVED_OUT",
                                 "effectiveDate", "2026-11-15"))))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(containsString("chủ hộ")));
+                .andExpect(jsonPath("$.message").value(containsString("thiếu chủ hộ")));
 
-        // Chuyển đi kèm bàn giao chủ hộ cho con, sau đó con chuyển đi
+        // UC-HOM-004 LC1: Cán bộ xác nhận confirmWithoutNewHead = true → cho phép lưu, hộ tạm ở trạng thái thiếu chủ hộ kèm cảnh báo
         mockMvc.perform(post("/api/v1/hom/residents/" + spouseResidentId + "/lifecycle")
                         .header("Authorization", "Bearer " + rmToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "targetStatus", "MOVED_OUT",
                                 "effectiveDate", "2026-11-15",
-                                "newHeadResidentId", childResidentId))))
+                                "confirmWithoutNewHead", true))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.lifecycleStatus").value("MOVED_OUT"));
+                .andExpect(jsonPath("$.data.lifecycleStatus").value("MOVED_OUT"))
+                .andExpect(jsonPath("$.data.warning").value(containsString("thiếu chủ hộ")));
+
+        // Kiểm tra chi tiết hộ HH-A1205-02 hiển thị missingHead = true kèm cảnh báo
+        mockMvc.perform(get("/api/v1/hom/households/" + household1Id)
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.missingHead").value(true))
+                .andExpect(jsonPath("$.data.warning").value(containsString("thiếu chủ hộ")));
+
+        // Bổ sung chủ hộ mới cho hộ đang thiếu chủ hộ → missingHead = false
+        mockMvc.perform(post("/api/v1/hom/households/" + household1Id + "/change-head")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "newHeadResidentId", childResidentId,
+                                "effectiveDate", "2026-11-16",
+                                "reason", "Chỉ định chủ hộ mới sau khi chủ hộ cũ rời hộ"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.missingHead").value(false))
+                .andExpect(jsonPath("$.data.currentHeadResidentId").value(childResidentId));
 
         mockMvc.perform(post("/api/v1/hom/residents/" + childResidentId + "/lifecycle")
                         .header("Authorization", "Bearer " + rmToken)
@@ -570,5 +730,97 @@ class HomIntegrationTest {
                 "SELECT COUNT(*) FROM audit_logs WHERE action_type LIKE 'UNIT%' OR action_type LIKE 'HOUSEHOLD%' OR action_type LIKE 'RESIDENT%' OR action_type = 'HOM_EXPORTED'",
                 Integer.class);
         assertThat(homAuditCount).isNotNull().isGreaterThanOrEqualTo(10);
+    }
+
+    @Test
+    @Order(9)
+    @DisplayName("UC-HOM-008 & UC-HOM-009 – Xem lịch sử biến động nhân khẩu và cảnh báo hết hạn tạm trú / tạm vắng")
+    void historyAndExpiryAlerts() throws Exception {
+        // UC-HOM-008: RESIDENT_MANAGER xem lịch sử biến động của hộ 1
+        mockMvc.perform(get("/api/v1/hom/households/" + household1Id + "/histories")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").isNumber());
+
+        // Từ ngày sau đến ngày → 400
+        mockMvc.perform(get("/api/v1/hom/households/" + household1Id + "/histories")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .param("fromDate", "2026-12-31")
+                        .param("toDate", "2026-01-01"))
+                .andExpect(status().isBadRequest());
+
+        // ACCOUNTANT bị chặn 403 khi gọi UC-HOM-008
+        mockMvc.perform(get("/api/v1/hom/households/" + household1Id + "/histories")
+                        .header("Authorization", "Bearer " + accToken))
+                .andExpect(status().isForbidden());
+
+        // UC-HOM-009: Thêm nhân khẩu tạm trú vào hộ 2 có ngày kết thúc sau 5 ngày kể từ hôm nay
+        LocalDate today = LocalDate.now();
+        LocalDate start = today.minusDays(30);
+        LocalDate end = today.plusDays(5);
+
+        mockMvc.perform(post("/api/v1/hom/households/" + household2Id + "/residents")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Nguyễn Tạm Trú",
+                                "dateOfBirth", "1995-07-10",
+                                "gender", "FEMALE",
+                                "relationshipToHead", "Em",
+                                "residenceType", "TEMPORARY_RESIDENCE",
+                                "joinedOn", start.toString(),
+                                "temporaryResidence", Map.of(
+                                        "startDate", start.toString(),
+                                        "endDate", end.toString(),
+                                        "note", "Sắp hết hạn sau 5 ngày")))))
+                .andExpect(status().isCreated());
+
+        // Với ngưỡng mặc định 7 ngày → xuất hiện trong danh sách cảnh báo, daysRemaining = 5
+        mockMvc.perform(get("/api/v1/hom/temporary-records/alerts")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].residentName").value("Nguyễn Tạm Trú"))
+                .andExpect(jsonPath("$.data[0].daysRemaining").value(5))
+                .andExpect(jsonPath("$.data[0].expired").value(false));
+
+        // LC1: cập nhật ngưỡng báo trước xuống 3 ngày → không còn cảnh báo cho bản ghi còn 5 ngày
+        mockMvc.perform(put("/api/v1/hom/temporary-records/alerts/config")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("daysAhead", 3))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.daysAhead").value(3));
+
+        mockMvc.perform(get("/api/v1/hom/temporary-records/alerts")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        // Đặt lại 7 ngày và kiểm tra tác vụ định kỳ quét không lỗi, không tự đổi trạng thái cư trú
+        mockMvc.perform(put("/api/v1/hom/temporary-records/alerts/config")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("daysAhead", 7))))
+                .andExpect(status().isOk());
+
+        temporaryAlertService.runDailyExpiryScan();
+
+        // UC-HOM-003 LC1: Cập nhật thông tin hộ và chủ hộ (SĐT 10 số + email)
+        mockMvc.perform(put("/api/v1/hom/households/" + household2Id)
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "householdCode", "HH-B0501-01",
+                                "startedOn", "2026-01-01",
+                                "head", Map.of(
+                                        "fullName", "Phạm Văn X",
+                                        "dateOfBirth", "1980-01-01",
+                                        "gender", "MALE",
+                                        "nationalId", "001080007777",
+                                        "phone", "0907776666",
+                                        "email", "x.pv@bluemoon.vn")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.currentHeadPhone").value("0907776666"))
+                .andExpect(jsonPath("$.data.currentHeadEmail").value("x.pv@bluemoon.vn"));
     }
 }
