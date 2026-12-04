@@ -75,6 +75,7 @@ Content-Type: application/json
     "gender": "FEMALE",
     "nationalId": "001088001234",
     "phone": "0912345678",
+    "email": "c.tt@mail.com",
     "hometown": "Hà Nội",
     "occupation": "Kỹ sư"
   }
@@ -91,8 +92,9 @@ Content-Type: application/json
   "gender": "MALE",
   "nationalId": "001086005678",
   "phone": "0988777666",
+  "email": "d.lv@mail.com",
   "relationshipToHead": "Chồng",
-  "residenceType": "PERMANENT",
+  "residenceType": "PERMANENT_RESIDENCE",
   "joinedOn": "2025-03-01"
 }
 
@@ -156,7 +158,7 @@ Content-Type: application/json
   "relationshipToHead": "Thành viên"
 }
 
-### 15. Ghi nhận chuyển đi / qua đời (UC-HOM-005 LC2)
+### 15. Ghi nhận chuyển đi / qua đời (UC-HOM-005 LC2; confirmWithoutNewHead=true cho UC-HOM-004 LC1)
 POST {{baseUrl}}/api/v1/hom/residents/2/lifecycle
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -164,7 +166,8 @@ Content-Type: application/json
 {
   "targetStatus": "MOVED_OUT",
   "effectiveDate": "2026-11-25",
-  "reason": "Chuyển nơi cư trú"
+  "reason": "Chuyển nơi cư trú",
+  "confirmWithoutNewHead": true
 }
 
 ### 16. Kết thúc cư trú hộ gia đình (UC-HOM-003 LC2)
@@ -176,3 +179,11 @@ Content-Type: application/json
   "endedOn": "2026-11-26",
   "reason": "Cả hộ đã chuyển đi"
 }
+
+### 17. Xem lịch sử biến động nhân khẩu / hộ (UC-HOM-008)
+GET {{baseUrl}}/api/v1/hom/households/1/histories?fromDate=2025-01-01&toDate=2026-12-31
+Authorization: Bearer {{token}}
+
+### 18. Xem cảnh báo hết hạn tạm trú / tạm vắng (UC-HOM-009)
+GET {{baseUrl}}/api/v1/hom/temporary-records/alerts?daysAhead=7
+Authorization: Bearer {{token}}
