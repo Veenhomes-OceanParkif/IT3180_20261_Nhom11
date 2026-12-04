@@ -46,8 +46,13 @@ public class HouseholdCreateRequest {
         @NotBlank(message = "CCCD/CMND của chủ hộ không được để trống")
         private String nationalId;
 
-        @Pattern(regexp = "^$|^\\d{10}$", message = "Số điện thoại phải gồm đúng 10 chữ số")
+        @NotBlank(message = "Số điện thoại chủ hộ không được để trống")
+        @Pattern(regexp = "^\\d{10}$", message = "Số điện thoại chủ hộ phải gồm đúng 10 chữ số")
         private String phone;
+
+        @Email(message = "Email chủ hộ không đúng định dạng")
+        @Size(max = 150, message = "Email tối đa 150 ký tự")
+        private String email;
 
         @Size(max = 150)
         private String hometown;

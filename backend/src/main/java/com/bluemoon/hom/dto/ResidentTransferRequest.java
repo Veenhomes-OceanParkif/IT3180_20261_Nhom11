@@ -25,6 +25,9 @@ public class ResidentTransferRequest {
     @Size(max = 255)
     private String reason;
 
-    /** Bắt buộc nếu nhân khẩu đang là chủ hộ của hộ cũ và hộ cũ vẫn còn thành viên ACTIVE khác. */
+    /** Chủ hộ mới của hộ cũ nếu nhân khẩu đang là chủ hộ của hộ cũ. */
     private Long newHeadResidentId;
+
+    /** Cán bộ xác nhận cho phép hộ cũ tạm ở trạng thái 'thiếu chủ hộ' khi chủ hộ chuyển hộ chưa có người thay (UC-HOM-004 LC1). */
+    private boolean confirmWithoutNewHead;
 }

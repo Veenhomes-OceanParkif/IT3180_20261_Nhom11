@@ -46,11 +46,11 @@ public class ResidentService {
         if (hh.getStatus() != HouseholdStatus.ACTIVE) {
             throw BlueMoonException.badRequest("Hộ gia đình đã kết thúc cư trú, không thể thêm nhân khẩu");
         }
-        if (req.getResidenceType() == ResidenceType.TEMP_RESIDENCE && req.getTemporaryResidence() == null) {
-            throw BlueMoonException.badRequest("Với loại cư trú TEMP_RESIDENCE, bắt buộc nhập thông tin tạm trú (startDate, endDate >= 30 ngày)");
+        if (req.getResidenceType() == ResidenceType.TEMPORARY_RESIDENCE && req.getTemporaryResidence() == null) {
+            throw BlueMoonException.badRequest("Với loại cư trú TEMPORARY_RESIDENCE, bắt buộc nhập thông tin tạm trú (startDate, endDate >= 30 ngày)");
         }
-        if (req.getResidenceType() == ResidenceType.TEMP_ABSENCE && req.getTemporaryAbsence() == null) {
-            throw BlueMoonException.badRequest("Với loại cư trú TEMP_ABSENCE, bắt buộc nhập thông tin tạm vắng (reason, startDate, expectedEndDate > 3 tháng)");
+        if (req.getResidenceType() == ResidenceType.TEMPORARY_ABSENCE && req.getTemporaryAbsence() == null) {
+            throw BlueMoonException.badRequest("Với loại cư trú TEMPORARY_ABSENCE, bắt buộc nhập thông tin tạm vắng (reason, startDate, expectedEndDate > 3 tháng)");
         }
 
         Resident resident = new Resident();
@@ -60,6 +60,7 @@ public class ResidentService {
         resident.setHometown(blankToNull(req.getHometown()));
         resident.setOccupation(blankToNull(req.getOccupation()));
         resident.setPhone(blankToNull(req.getPhone()));
+        resident.setEmail(blankToNull(req.getEmail()));
         resident.setLifecycleStatus(ResidentLifecycleStatus.ACTIVE);
 
         applyNationalId(resident, req.getNationalId(), null);
@@ -78,9 +79,9 @@ public class ResidentService {
         membership.setJoinedOn(joinedOn);
         HouseholdMembership savedMem = membershipRepository.save(membership);
 
-        if (req.getResidenceType() == ResidenceType.TEMP_RESIDENCE) {
+        if (req.getResidenceType() == ResidenceType.TEMPORARY_RESIDENCE) {
             temporaryRecordService.createTempResidenceForMembership(savedMem, req.getTemporaryResidence(), actorUsername);
-        } else if (req.getResidenceType() == ResidenceType.TEMP_ABSENCE) {
+        } else if (req.getResidenceType() == ResidenceType.TEMPORARY_ABSENCE) {
             temporaryRecordService.createTempAbsenceForMembership(savedMem, req.getTemporaryAbsence(), actorUsername);
         }
 
@@ -120,6 +121,15 @@ public class ResidentService {
             throw BlueMoonException.badRequest("Nhân khẩu đã ở trạng thái DECEASED, không thể chỉnh sửa hồ sơ");
         }
 
+        Optional<HouseholdMembership> activeMem = membershipRepository.findByResidentIdAndLeftOnIsNull(residentId);
+        boolean isHead = activeMem.isPresent() && headAssignmentRepository
+                .findByHouseholdIdAndToDateIsNull(activeMem.get().getHouseholdId())
+                .map(a -> a.getResidentId().equals(residentId))
+                .orElse(false);
+        if (isHead && (req.getPhone() == null || req.getPhone().isBlank())) {
+            throw BlueMoonException.badRequest("Số điện thoại của chủ hộ không được để trống (đúng 10 chữ số)");
+        }
+
         String oldName = res.getFullName();
         res.setFullName(req.getFullName().trim());
         res.setDateOfBirth(req.getDateOfBirth());
@@ -127,15 +137,12 @@ public class ResidentService {
         res.setHometown(blankToNull(req.getHometown()));
         res.setOccupation(blankToNull(req.getOccupation()));
         res.setPhone(blankToNull(req.getPhone()));
+        res.setEmail(blankToNull(req.getEmail()));
         applyNationalId(res, req.getNationalId(), res.getId());
         Resident saved = residentRepository.save(res);
 
-        Optional<HouseholdMembership> activeMem = membershipRepository.findByResidentIdAndLeftOnIsNull(residentId);
         if (activeMem.isPresent() && req.getRelationshipToHead() != null && !req.getRelationshipToHead().isBlank()) {
             HouseholdMembership mem = activeMem.get();
-            boolean isHead = headAssignmentRepository.findByHouseholdIdAndToDateIsNull(mem.getHouseholdId())
-                    .map(a -> a.getResidentId().equals(residentId))
-                    .orElse(false);
             if (!isHead) {
                 mem.setRelationshipToHead(req.getRelationshipToHead().trim());
                 membershipRepository.save(mem);
@@ -183,13 +190,15 @@ public class ResidentService {
         }
 
         Optional<HouseholdMembership> memOpt = membershipRepository.findByResidentIdAndLeftOnIsNull(residentId);
+        String headWarning = null;
         if (memOpt.isPresent()) {
             HouseholdMembership mem = memOpt.get();
             if (req.getEffectiveDate().isBefore(mem.getJoinedOn())) {
                 throw BlueMoonException.badRequest("Ngày hiệu lực không được trước ngày vào hộ (" + mem.getJoinedOn() + ")");
             }
-            handleHeadDepartureIfNeeded(mem.getHouseholdId(), residentId, req.getEffectiveDate(),
-                    req.getNewHeadResidentId(), req.getReason(), actorId, actorUsername, actorRole, clientIp);
+            headWarning = handleHeadDepartureIfNeeded(mem.getHouseholdId(), residentId, req.getEffectiveDate(),
+                    req.getNewHeadResidentId(), req.isConfirmWithoutNewHead(), req.getReason(),
+                    actorId, actorUsername, actorRole, clientIp);
             mem.setLeftOn(req.getEffectiveDate());
             membershipRepository.save(mem);
         }
@@ -223,7 +232,7 @@ public class ResidentService {
                 .clientIp(clientIp)
                 .build());
 
-        return toDetailResponse(saved, actorRole);
+        return toDetailResponse(saved, actorRole, headWarning);
     }
 
     @Transactional
@@ -243,6 +252,7 @@ public class ResidentService {
 
         Optional<HouseholdMembership> oldMemOpt = membershipRepository.findByResidentIdAndLeftOnIsNull(residentId);
         Long oldHouseholdId = null;
+        String headWarning = null;
         if (oldMemOpt.isPresent()) {
             HouseholdMembership oldMem = oldMemOpt.get();
             oldHouseholdId = oldMem.getHouseholdId();
@@ -252,8 +262,9 @@ public class ResidentService {
             if (req.getEffectiveDate().isBefore(oldMem.getJoinedOn())) {
                 throw BlueMoonException.badRequest("Ngày chuyển hộ không được trước ngày vào hộ hiện tại (" + oldMem.getJoinedOn() + ")");
             }
-            handleHeadDepartureIfNeeded(oldHouseholdId, residentId, req.getEffectiveDate(),
-                    req.getNewHeadResidentId(), req.getReason(), actorId, actorUsername, actorRole, clientIp);
+            headWarning = handleHeadDepartureIfNeeded(oldHouseholdId, residentId, req.getEffectiveDate(),
+                    req.getNewHeadResidentId(), req.isConfirmWithoutNewHead(), req.getReason(),
+                    actorId, actorUsername, actorRole, clientIp);
             oldMem.setLeftOn(req.getEffectiveDate());
             membershipRepository.save(oldMem);
         }
@@ -262,7 +273,7 @@ public class ResidentService {
         newMem.setHouseholdId(targetHh.getId());
         newMem.setResidentId(residentId);
         newMem.setRelationshipToHead(req.getRelationshipToHead().trim());
-        newMem.setResidenceType(ResidenceType.PERMANENT);
+        newMem.setResidenceType(ResidenceType.PERMANENT_RESIDENCE);
         newMem.setJoinedOn(req.getEffectiveDate());
         membershipRepository.save(newMem);
 
@@ -287,7 +298,7 @@ public class ResidentService {
                 .clientIp(clientIp)
                 .build());
 
-        return toDetailResponse(res, actorRole);
+        return toDetailResponse(res, actorRole, headWarning);
     }
 
     @Transactional(readOnly = true)
@@ -326,15 +337,16 @@ public class ResidentService {
         return toDetailResponse(res, actorRole);
     }
 
-    private void handleHeadDepartureIfNeeded(Long householdId,
-                                             Long departingResidentId,
-                                             LocalDate effectiveDate,
-                                             Long newHeadResidentId,
-                                             String reason,
-                                             Long actorId, String actorUsername, String actorRole, String clientIp) {
+    private String handleHeadDepartureIfNeeded(Long householdId,
+                                               Long departingResidentId,
+                                               LocalDate effectiveDate,
+                                               Long newHeadResidentId,
+                                               boolean confirmWithoutNewHead,
+                                               String reason,
+                                               Long actorId, String actorUsername, String actorRole, String clientIp) {
         Optional<HouseholdHeadAssignment> headOpt = headAssignmentRepository.findByHouseholdIdAndToDateIsNull(householdId);
         if (headOpt.isEmpty() || !headOpt.get().getResidentId().equals(departingResidentId)) {
-            return;
+            return null;
         }
         List<HouseholdMembership> others = membershipRepository.findByHouseholdIdAndLeftOnIsNull(householdId)
                 .stream()
@@ -342,19 +354,29 @@ public class ResidentService {
                 .toList();
 
         if (!others.isEmpty()) {
-            if (newHeadResidentId == null) {
-                throw BlueMoonException.conflict("Nhân khẩu đang là chủ hộ. Bắt buộc đổi chủ hộ (truyền newHeadResidentId hoặc thực hiện UC-HOM-004) trước khi chuyển đi/qua đời/chuyển hộ.");
-            }
             Household hh = householdRepository.findById(householdId)
                     .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy hộ gia đình"));
+            if (newHeadResidentId == null) {
+                if (!confirmWithoutNewHead) {
+                    throw BlueMoonException.conflict(
+                            "Nhân khẩu đang là chủ hộ của hộ còn thành viên đang cư trú. Vui lòng chọn chủ hộ mới (newHeadResidentId) "
+                                    + "hoặc xác nhận để hộ tạm ở trạng thái thiếu chủ hộ (confirmWithoutNewHead=true).");
+                }
+                return householdService.vacateCurrentHead(
+                        hh, effectiveDate,
+                        reason != null ? reason : "Chủ hộ rời hộ khi chưa có người thay",
+                        actorId, actorUsername, actorRole, clientIp);
+            }
             householdService.performHeadChange(hh, newHeadResidentId, effectiveDate,
                     reason != null ? reason : "Bàn giao chủ hộ khi chủ hộ cũ rời hộ",
                     null, actorId, actorUsername, actorRole, clientIp);
+            return null;
         } else {
             // Thành viên cuối cùng rời hộ -> đóng bản ghi chủ hộ để tránh mồ côi
             HouseholdHeadAssignment currentHead = headOpt.get();
             currentHead.setToDate(effectiveDate);
-            headAssignmentRepository.save(currentHead);
+            headAssignmentRepository.saveAndFlush(currentHead);
+            return null;
         }
     }
 
@@ -378,6 +400,10 @@ public class ResidentService {
     }
 
     private ResidentResponse toDetailResponse(Resident r, String actorRole) {
+        return toDetailResponse(r, actorRole, null);
+    }
+
+    private ResidentResponse toDetailResponse(Resident r, String actorRole, String warning) {
         Optional<HouseholdMembership> memOpt = membershipRepository.findByResidentIdAndLeftOnIsNull(r.getId());
         HouseholdMembership mem = memOpt.orElse(null);
         Household hh = mem != null ? householdRepository.findById(mem.getHouseholdId()).orElse(null) : null;
@@ -385,7 +411,7 @@ public class ResidentService {
         boolean isHead = hh != null && headAssignmentRepository.findByHouseholdIdAndToDateIsNull(hh.getId())
                 .map(a -> a.getResidentId().equals(r.getId()))
                 .orElse(false);
-        return householdService.toMemberResponse(r, mem, hh, unit, isHead, actorRole);
+        return householdService.toMemberResponse(r, mem, hh, unit, isHead, actorRole, warning);
     }
 
     private String blankToLike(String s) {

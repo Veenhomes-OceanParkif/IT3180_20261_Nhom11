@@ -23,6 +23,7 @@ public class ResidentResponse {
     private final String hometown;
     private final String occupation;
     private final String phone;
+    private final String email;
     private final ResidentLifecycleStatus lifecycleStatus;
 
     private final Long membershipId;
@@ -36,4 +37,6 @@ public class ResidentResponse {
     private final LocalDate joinedOn;
     private final LocalDate leftOn;
     private final boolean head;
+    /** Cảnh báo nghiệp vụ (ví dụ hộ tạm thiếu chủ hộ theo UC-HOM-004 LC1). */
+    private final String warning;
 }

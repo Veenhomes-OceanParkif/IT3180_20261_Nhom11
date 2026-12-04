@@ -12,7 +12,7 @@ import java.util.Map;
 @Setter
 public class ChangeHeadRequest {
 
-    @NotNull(message = "Chủ hộ mới không được để trống")
+    /** Chủ hộ mới (bắt buộc khi đổi chủ hộ; có thể để trống nếu confirmWithoutNewHead = true theo UC-HOM-004 LC1). */
     private Long newHeadResidentId;
 
     @NotNull(message = "Ngày hiệu lực không được để trống")
@@ -20,6 +20,9 @@ public class ChangeHeadRequest {
 
     @Size(max = 255, message = "Lý do tối đa 255 ký tự")
     private String reason;
+
+    /** Cán bộ xác nhận kết thúc vai trò chủ hộ khi chưa có người thay, để hộ ở trạng thái 'thiếu chủ hộ' (UC-HOM-004 LC1). */
+    private boolean confirmWithoutNewHead;
 
     /** Tùy chọn: cập nhật quan hệ với chủ hộ mới cho các thành viên khác (residentId -> relationshipToHead). */
     private Map<Long, String> memberRelationships;

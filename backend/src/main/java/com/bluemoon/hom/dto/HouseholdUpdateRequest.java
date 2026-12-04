@@ -1,5 +1,6 @@
 package com.bluemoon.hom.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,4 +19,8 @@ public class HouseholdUpdateRequest {
 
     @NotNull(message = "Ngày bắt đầu cư trú không được để trống")
     private LocalDate startedOn;
+
+    /** Tùy chọn: cập nhật thông tin chủ hộ hiện tại (UC-HOM-003 LC1). */
+    @Valid
+    private HouseholdCreateRequest.HeadResidentRequest head;
 }

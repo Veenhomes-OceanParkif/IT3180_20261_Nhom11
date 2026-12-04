@@ -21,6 +21,9 @@ public class ResidentLifecycleRequest {
     @Size(max = 255)
     private String reason;
 
-    /** Bắt buộc nếu nhân khẩu là chủ hộ hiện tại và hộ vẫn còn thành viên ACTIVE khác. */
+    /** Chủ hộ mới để bàn giao đồng thời nếu nhân khẩu rời hộ là chủ hộ hiện tại. */
     private Long newHeadResidentId;
+
+    /** Cán bộ xác nhận cho phép hộ tạm ở trạng thái 'thiếu chủ hộ' khi chủ hộ rời hộ chưa có người thay (UC-HOM-004 LC1). */
+    private boolean confirmWithoutNewHead;
 }
