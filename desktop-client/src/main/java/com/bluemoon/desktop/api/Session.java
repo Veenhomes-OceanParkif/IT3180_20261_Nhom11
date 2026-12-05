@@ -38,6 +38,10 @@ public class Session {
         return "ADMIN".equals(role());
     }
 
+    public boolean isAccountant() {
+        return "ACCOUNTANT".equals(role());
+    }
+
     /** HOM: Chỉ RESIDENT_MANAGER được ghi; ADMIN và ACCOUNTANT chỉ xem/xuất (UC-HOM-001 LC4). */
     public boolean canWriteHom() {
         return "RESIDENT_MANAGER".equals(role());
