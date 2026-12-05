@@ -38,9 +38,9 @@ public class Session {
         return "ADMIN".equals(role());
     }
 
-    /** HOM: ADMIN và RESIDENT_MANAGER được ghi, ACCOUNTANT chỉ xem. */
+    /** HOM: Chỉ RESIDENT_MANAGER được ghi; ADMIN và ACCOUNTANT chỉ xem/xuất (UC-HOM-001 LC4). */
     public boolean canWriteHom() {
-        return isAdmin() || "RESIDENT_MANAGER".equals(role());
+        return "RESIDENT_MANAGER".equals(role());
     }
 
     /** Sau đổi mật khẩu backend cấp token mới. */

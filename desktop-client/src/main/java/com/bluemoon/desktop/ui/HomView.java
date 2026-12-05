@@ -17,7 +17,7 @@ import java.util.*;
 
 /**
  * HOM: Căn hộ, Hộ gia đình, Nhân khẩu (UC-HOM-001..007).
- * ADMIN và RESIDENT_MANAGER được thêm/sửa; ACCOUNTANT chỉ xem (nút thao tác bị ẩn).
+ * Chỉ RESIDENT_MANAGER được thêm/sửa/ngừng sử dụng; ADMIN và ACCOUNTANT chỉ xem/xuất.
  */
 public class HomView extends TabPane {
 
@@ -26,8 +26,8 @@ public class HomView extends TabPane {
     private static final List<Option> GENDERS = List.of(
             new Option("MALE", "Nam"), new Option("FEMALE", "Nữ"), new Option("OTHER", "Khác"));
     private static final List<Option> RESIDENCE = List.of(
-            new Option("PERMANENT", "Thường trú"), new Option("TEMP_RESIDENCE", "Tạm trú"),
-            new Option("TEMP_ABSENCE", "Tạm vắng"));
+            new Option("PERMANENT_RESIDENCE", "Thường trú"), new Option("TEMPORARY_RESIDENCE", "Tạm trú"),
+            new Option("TEMPORARY_ABSENCE", "Tạm vắng"));
     private static final String PHONE_RE = "\\d{10}";
 
     private final Session session;
@@ -281,7 +281,8 @@ public class HomView extends TabPane {
                 Field.combo("headGender", "Giới tính chủ hộ", GENDERS).required(),
                 Field.text("headNationalId", "CCCD/CMND chủ hộ").required()
                         .pattern("\\d{9}|\\d{12}", "phải đúng 12 chữ số (CCCD) hoặc 9 chữ số (CMND)"),
-                Field.text("headPhone", "SĐT chủ hộ").pattern(PHONE_RE, "phải đúng 10 chữ số"),
+                Field.text("headPhone", "SĐT chủ hộ").required().pattern(PHONE_RE, "phải đúng 10 chữ số"),
+                Field.text("headEmail", "Email chủ hộ"),
                 Field.text("headHometown", "Quê quán"),
                 Field.text("headOccupation", "Nghề nghiệp")
         )).ifPresent(f -> {
@@ -290,7 +291,7 @@ public class HomView extends TabPane {
             head.put("dateOfBirth", f.get("headDateOfBirth"));
             head.put("gender", f.get("headGender"));
             head.put("nationalId", f.get("headNationalId"));
-            for (String k : new String[]{"Phone:phone", "Hometown:hometown", "Occupation:occupation"}) {
+            for (String k : new String[]{"Phone:phone", "Email:email", "Hometown:hometown", "Occupation:occupation"}) {
                 String[] p = k.split(":");
                 if (f.get("head" + p[0]) != null) head.put(p[1], f.get("head" + p[0]));
             }
@@ -346,7 +347,7 @@ public class HomView extends TabPane {
                 Field.text("nationalId", "CCCD/CMND (có thể để trống với trẻ nhỏ)")
                         .pattern("\\d{9}|\\d{12}", "phải đúng 12 chữ số (CCCD) hoặc 9 chữ số (CMND)"),
                 Field.text("relationshipToHead", "Quan hệ với chủ hộ").required(),
-                Field.combo("residenceType", "Loại cư trú", RESIDENCE).required().value("PERMANENT"),
+                Field.combo("residenceType", "Loại cư trú", RESIDENCE).required().value("PERMANENT_RESIDENCE"),
                 Field.text("phone", "Số điện thoại").pattern(PHONE_RE, "phải đúng 10 chữ số"),
                 Field.text("hometown", "Quê quán"),
                 Field.text("occupation", "Nghề nghiệp"),
