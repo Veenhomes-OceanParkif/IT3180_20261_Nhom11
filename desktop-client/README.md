@@ -1,17 +1,43 @@
-# BlueMoon Desktop (JavaFX 21)
+# BlueMoon Desktop Client (JavaFX 21)
 
-Giao diện Java Desktop cho Sprint 1: AAS (tài khoản), HOM (căn hộ/hộ gia đình/nhân khẩu), HRM (nhân sự + danh mục).
-Chỉ gọi Backend REST API, không nối trực tiếp CSDL.
+Ứng dụng giao diện máy tính để bàn dành cho nhân sự Ban quản trị chung cư BlueMoon, bao phủ các chức năng xác thực và hồ sơ cá nhân (`AAS`), quản trị tài khoản (`AAS`), hồ sơ nhân sự và danh mục (`HRM`), cùng quản lý căn hộ, hộ gia đình và nhân khẩu (`HOM`).
 
-## Chạy
-1. Chạy backend (cổng 8080): `run-backend.bat` hoặc `mvn spring-boot:run` trong `backend`.
-2. Trong thư mục này: `mvn javafx:run`
-3. Đổi địa chỉ backend: `mvn javafx:run -Dbluemoon.api=http://host:8080` hoặc biến môi trường `BLUEMOON_API`.
+Ứng dụng giao tiếp hoàn toàn qua REST API của Backend bằng chuẩn JSON + Bearer JWT, không kết nối trực tiếp tới cơ sở dữ liệu.
 
-Tài khoản mặc định: admin / Admin@12345 · quanly1 / Default@123 · ketoan1 / Default@123
-(tài khoản mới hoặc vừa reset sẽ bị bắt đổi mật khẩu khi đăng nhập).
+---
 
-## Phân quyền hiển thị
-- ADMIN: Tài khoản, Nhân sự, Cư dân & căn hộ
-- RESIDENT_MANAGER: Cư dân & căn hộ
-- ACCOUNTANT: Cư dân & căn hộ (chỉ xem, ẩn nút ghi)
+## Khởi chạy
+
+1. Khởi động Backend ở cổng `8080` (qua `run-backend.bat` tại thư mục gốc hoặc `mvn spring-boot:run` trong `backend/`).
+2. Chạy ứng dụng JavaFX:
+
+```powershell
+cd desktop-client
+mvn javafx:run
+```
+
+Để trỏ sang máy chủ Backend khác địa chỉ mặc định `http://localhost:8080`, truyền thuộc tính JVM hoặc biến môi trường:
+
+```powershell
+mvn javafx:run -Dbluemoon.api=http://192.168.1.10:8080
+```
+
+Kiểm tra biên dịch mã nguồn:
+
+```powershell
+mvn clean test-compile
+```
+
+---
+
+## Tài khoản đăng nhập và phân quyền giao diện
+
+Trên môi trường mới khởi tạo, đăng nhập lần đầu bằng tài khoản quản trị mặc định `admin` / `Admin@12345`. Hệ thống sẽ yêu cầu đổi mật khẩu ngay sau khi xác thực thành công. Các tài khoản nghiệp vụ khác (`RESIDENT_MANAGER`, `ACCOUNTANT`) do `ADMIN` tạo trong thẻ **Tài khoản** và cũng phải đổi mật khẩu tạm ở lần đăng nhập đầu tiên.
+
+Các thẻ chức năng và nút thao tác trên màn hình chính được hiển thị tương ứng với vai trò trong phiên đăng nhập:
+
+| Vai trò | Khu vực hiển thị và quyền thao tác trên giao diện |
+| :--- | :--- |
+| `ADMIN` | Thẻ **Tài khoản** (tạo, sửa, khóa/mở khóa, đặt lại mật khẩu), thẻ **Nhân sự** (hồ sơ nhân sự, bộ phận, chức danh), thẻ **Cư dân & căn hộ** (chỉ tra cứu và xuất Excel). |
+| `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** với đầy đủ thao tác thêm, cập nhật, ngừng sử dụng căn hộ, quản lý hộ gia đình, đổi chủ hộ, quản lý nhân khẩu và xuất Excel. |
+| `ACCOUNTANT` | Thẻ **Cư dân & căn hộ** ở chế độ tra cứu và xuất Excel (các nút thêm/sửa/xóa được ẩn; số CCCD/CMND do Backend trả về dưới dạng che `****1234`). |

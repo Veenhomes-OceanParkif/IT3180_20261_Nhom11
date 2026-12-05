@@ -1,6 +1,9 @@
 ### ====================================================================
-### BlueMoon – Module HOM (Sprint 1) API Requests
-### Yêu cầu: chạy backend ở http://localhost:8080, đăng nhập tài khoản RESIDENT_MANAGER
+### BlueMoon – Module HOM API Requests (UC-HOM-001 .. UC-HOM-009)
+### Điều kiện tiên quyết:
+###   1. Chạy Backend tại http://localhost:8080
+###   2. Đăng nhập bằng admin / Admin@12345, đổi mật khẩu lần đầu, tạo tài khoản
+###      quanly1 (role = RESIDENT_MANAGER) và đổi mật khẩu lần đầu cho quanly1.
 ### ====================================================================
 
 @baseUrl = http://localhost:8080

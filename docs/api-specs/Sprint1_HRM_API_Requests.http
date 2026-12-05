@@ -195,7 +195,7 @@ Authorization: Bearer {{token}}
 ### 19. Không có token (401)
 GET {{baseUrl}}/hrm/employees
 
-### 20. Đăng nhập quanly1 (RESIDENT_MANAGER)
+### 20. Đăng nhập quanly1 (RESIDENT_MANAGER đã được ADMIN tạo trước qua /admin/accounts)
 # @name loginManager
 POST {{baseUrl}}/auth/login
 Content-Type: application/json

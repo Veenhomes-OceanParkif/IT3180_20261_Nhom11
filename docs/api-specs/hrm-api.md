@@ -1,34 +1,40 @@
-# API Hồ sơ nhân sự (HRM03) - UC-HRM-001, FR-HRM-004
+# Đặc tả API Phân hệ Hồ sơ Nhân sự (HRM)
 
-Dành cho Java Desktop. Sprint 1. Cùng quy ước với `docs/AAS_Integration_Guide.md`.
+Phạm vi: `UC-HRM-001`, `FR-HRM-001`..`004`, `BR-HRM-001`, `BR-HRM-002`.
+
+---
 
 ## 1. Quy ước chung
 
-| Mục | Giá trị |
-|---|---|
-| Base URL | `http://localhost:8080/api/v1` (dev) |
-| Xác thực | `Authorization: Bearer <accessToken>` (lấy từ `POST /api/v1/auth/login`) |
-| Phân quyền | **Chỉ ADMIN** (UC-HRM-001, BR-HRM-002). Role khác nhận 403 |
-| Định dạng | JSON, UTF-8, tên trường `camelCase` |
-| Ngày | `yyyy-MM-dd`. Giao diện tự hiển thị `dd/mm/yyyy` |
-| SĐT | 10 chữ số thô (`0987654321`). Giao diện tự hiển thị `0987.654.321` |
-| CCCD | Chỉ gửi khi tạo. API **không trả CCCD đầy đủ**, chỉ dạng che `****2345` |
+| Thuộc tính | Quy định |
+| :--- | :--- |
+| Đường dẫn gốc | `http://localhost:8080/api/v1/hrm` |
+| Xác thực | `Authorization: Bearer <accessToken>` |
+| Phân quyền | Chỉ `ADMIN` (`BR-HRM-002`). Các vai trò khác nhận mã `403 Forbidden`. |
+| Kiểu dữ liệu ngày | Chuỗi ISO `yyyy-MM-dd` (giao diện hiển thị `dd/MM/yyyy`). |
+| Số điện thoại | Chuỗi 10 chữ số liên tiếp (ví dụ `0987654321`). |
+| Số CCCD/CMND | Chỉ truyền khi tạo mới (9 hoặc 12 chữ số). Cơ sở dữ liệu mã hóa bằng AES-GCM, API chỉ trả về 4 chữ số cuối dạng `****2345`. |
+| Trạng thái làm việc | `WORKING`, `ON_LEAVE`, `RESIGNED`. |
 
-Mọi phản hồi bọc trong `ApiResponse`:
+Mọi phản hồi trả về trong khung `ApiResponse<T>`:
 
 ```json
-{ "success": true, "message": "Tạo hồ sơ nhân sự thành công", "data": { } }
+{
+  "success": true,
+  "message": "Tạo hồ sơ nhân sự thành công",
+  "data": {}
+}
 ```
 
-Lỗi: `{ "success": false, "message": "<thông báo tiếng Việt>" }`.
+---
 
-`status` nhận: `WORKING`, `ON_LEAVE`, `RESIGNED`.
+## 2. Quản lý Hồ sơ nhân sự (`/api/v1/hrm/employees`)
 
-## 2. Hồ sơ nhân sự `/hrm/employees`
+### 2.1. Tạo hồ sơ nhân sự
 
-### 2.1 Thêm hồ sơ
+`POST /api/v1/hrm/employees` -> `201 Created`
 
-`POST /api/v1/hrm/employees` -> `201`
+Payload yêu cầu:
 
 ```json
 {
@@ -45,96 +51,110 @@ Lỗi: `{ "success": false, "message": "<thông báo tiếng Việt>" }`.
 }
 ```
 
-| Trường | Bắt buộc | Quy tắc |
-|---|---|---|
-| `employeeCode` | Có | Duy nhất, tối đa 20 ký tự (lưu dạng chữ hoa) |
-| `fullName` | Có | Không để trống |
-| `dateOfBirth` | Có | Không ở tương lai |
-| `nationalId` | Có | 12 chữ số (CCCD) hoặc 9 chữ số (CMND), duy nhất |
-| `phone` | Có | Đúng 10 chữ số |
-| `email` | Không | Đúng định dạng email |
-| `departmentId` | Có | Phải có trong danh mục bộ phận |
-| `jobPositionId` | Có | Phải có trong danh mục chức danh |
-| `status` | Không | Mặc định `WORKING` |
-| `hiredOn` | Không | Ngày vào làm |
+Ràng buộc dữ liệu đầu vào:
 
-`data`:
+| Trường | Bắt buộc | Điều kiện hợp lệ |
+| :--- | :--- | :--- |
+| `employeeCode` | Có | Duy nhất, tối đa 20 ký tự, tự động chuẩn hóa thành chữ in hoa |
+| `fullName` | Có | Không để trống, tối đa 150 ký tự |
+| `dateOfBirth` | Có | Không vượt quá ngày hiện tại |
+| `nationalId` | Có | Đúng 9 chữ số (CMND) hoặc 12 chữ số (CCCD), không trùng với hồ sơ khác |
+| `phone` | Có | Đúng 10 chữ số |
+| `email` | Không | Đúng định dạng email, tối đa 150 ký tự |
+| `departmentId` | Có | Tồn tại trong danh mục bộ phận |
+| `jobPositionId` | Có | Tồn tại trong danh mục chức danh |
+| `status` | Không | Mặc định là `WORKING` nếu bỏ trống |
+| `hiredOn` | Không | Ngày nhận việc (`yyyy-MM-dd`) |
+
+Đối tượng `data` trả về:
 
 ```json
 {
-  "id": 7, "employeeCode": "NV-0012", "fullName": "Phạm Văn Cường",
-  "dateOfBirth": "1990-03-12", "nationalId": "****2345",
-  "phone": "0987654321", "email": "cuong.pv@bluemoon.vn",
-  "departmentId": 1, "departmentName": "Kỹ thuật",
-  "jobPositionId": 1, "jobPositionName": "Nhân viên kỹ thuật",
-  "status": "WORKING", "hiredOn": "2024-01-15"
+  "id": 7,
+  "employeeCode": "NV-0012",
+  "fullName": "Phạm Văn Cường",
+  "dateOfBirth": "1990-03-12",
+  "nationalId": "****2345",
+  "phone": "0987654321",
+  "email": "cuong.pv@bluemoon.vn",
+  "departmentId": 1,
+  "departmentName": "Kỹ thuật",
+  "jobPositionId": 1,
+  "jobPositionName": "Nhân viên kỹ thuật",
+  "status": "WORKING",
+  "hiredOn": "2024-01-15"
 }
 ```
 
-### 2.2 Tra cứu (có phân trang)
+### 2.2. Tra cứu và phân trang
 
-`GET /api/v1/hrm/employees?keyword=&nationalId=&status=&page=0&size=20` -> `200`
+`GET /api/v1/hrm/employees?keyword=&nationalId=&status=&page=0&size=20` -> `200 OK`
 
-- `keyword`: tìm gần đúng theo họ tên hoặc mã nhân viên (không phân biệt hoa thường).
-- `nationalId`: khớp chính xác, đúng 9 hoặc 12 chữ số, sai định dạng trả 400.
-- `status`: lọc theo trạng thái.
-- Các điều kiện kết hợp theo AND. `size` tối đa 100, sắp xếp `id` giảm dần.
-- `data` là trang Spring: `content` (mảng hồ sơ như 2.1), `totalElements`, `totalPages`, `number`, `size`.
+- `keyword`: Tìm gần đúng theo họ tên hoặc mã nhân viên, không phân biệt chữ hoa/thường.
+- `nationalId`: Tra cứu khớp chính xác qua chỉ mục HMAC; trả mã `400` nếu chuỗi nhập không phải 9 hoặc 12 chữ số.
+- `status`: Lọc theo `WORKING`, `ON_LEAVE` hoặc `RESIGNED`.
+- Các bộ lọc kết hợp theo điều kiện `AND`; `size` giới hạn tối đa `100`, sắp xếp theo `id` giảm dần.
+- Trường `data` là đối tượng phân trang chuẩn của Spring (`content`, `totalElements`, `totalPages`, `number`, `size`).
 
-### 2.3 Chi tiết
+### 2.3. Xem chi tiết hồ sơ
 
-`GET /api/v1/hrm/employees/{id}` -> `200`, `data` như 2.1. Không có thì 404.
+`GET /api/v1/hrm/employees/{id}` -> `200 OK` (trả `404` nếu không tồn tại).
 
-### 2.4 Cập nhật
+### 2.4. Cập nhật hồ sơ
 
-`PUT /api/v1/hrm/employees/{id}` -> `200`, `data` là hồ sơ sau cập nhật.
+`PUT /api/v1/hrm/employees/{id}` -> `200 OK`
 
-Chỉ gửi các trường cần đổi (trường vắng hoặc `null` là giữ nguyên):
+Chỉ cần truyền các trường muốn thay đổi; các trường bỏ qua hoặc mang giá trị `null` sẽ giữ nguyên dữ liệu hiện có:
 
 ```json
-{ "phone": "0912345678", "status": "ON_LEAVE" }
+{
+  "phone": "0912345678",
+  "status": "ON_LEAVE"
+}
 ```
 
-Sửa được: `fullName`, `phone`, `email`, `departmentId`, `jobPositionId`, `status`, `hiredOn`.
-**Không sửa được**: `employeeCode`, `nationalId`, `dateOfBirth`.
+- Cho phép sửa: `fullName`, `phone`, `email` (truyền chuỗi rỗng `""` để xóa email), `departmentId`, `jobPositionId`, `status`, `hiredOn`.
+- Không cho phép sửa qua API này: `employeeCode`, `nationalId`, `dateOfBirth`.
 
-### 2.5 Xóa mềm
+### 2.5. Xóa mềm hồ sơ
 
-`DELETE /api/v1/hrm/employees/{id}` -> `200`, `data` là `null`.
+`DELETE /api/v1/hrm/employees/{id}` -> `200 OK`
 
-Không xóa vật lý: hồ sơ chuyển sang `RESIGNED`. Hồ sơ đã gắn tài khoản đăng nhập thì từ chối 409 (hãy dùng cập nhật trạng thái). Giao diện phải hiện hộp thoại xác nhận trước khi gọi.
+Hệ thống không xóa vật lý bản ghi mà chuyển `status` sang `RESIGNED`:
 
-## 3. Danh mục
+- Nếu hồ sơ đã ở trạng thái `RESIGNED`, trả mã `400 Bad Request`.
+- Nếu hồ sơ đang gắn với một tài khoản đăng nhập trong `AAS` (kiểm tra qua `EmployeeAccountLinkChecker`), trả mã `409 Conflict`; quản trị viên cần cập nhật trạng thái làm việc thông qua `PUT /api/v1/hrm/employees/{id}`.
 
-| API | Mô tả | Mã |
-|---|---|---|
-| `GET /api/v1/hrm/departments` | Danh sách bộ phận (mảng) | 200 |
-| `POST /api/v1/hrm/departments` | Thêm bộ phận | 201 |
-| `PUT /api/v1/hrm/departments/{id}` | Sửa bộ phận | 200 |
-| `GET /api/v1/hrm/job-positions` | Danh sách chức danh (mảng) | 200 |
-| `POST /api/v1/hrm/job-positions` | Thêm chức danh | 201 |
-| `PUT /api/v1/hrm/job-positions/{id}` | Sửa chức danh | 200 |
+---
 
-Body: `{ "code": "KT", "name": "Kỹ thuật" }` (`code` tối đa 30, `name` tối đa 100, `code` duy nhất, lưu chữ hoa).
-`data`: `{ "id": 1, "code": "KT", "name": "Kỹ thuật" }`.
+## 3. Danh mục Bộ phận và Chức danh
 
-Chưa có API xóa danh mục.
+| Phương thức | Đường dẫn | Mã thành công | Chức năng |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/hrm/departments` | `200 OK` | Lấy toàn bộ danh mục bộ phận |
+| `POST` | `/api/v1/hrm/departments` | `201 Created` | Thêm bộ phận mới |
+| `PUT` | `/api/v1/hrm/departments/{id}` | `200 OK` | Cập nhật mã hoặc tên bộ phận |
+| `GET` | `/api/v1/hrm/job-positions` | `200 OK` | Lấy toàn bộ danh mục chức danh |
+| `POST` | `/api/v1/hrm/job-positions` | `201 Created` | Thêm chức danh mới |
+| `PUT` | `/api/v1/hrm/job-positions/{id}` | `200 OK` | Cập nhật mã hoặc tên chức danh |
 
-## 4. Mã lỗi
+Cấu trúc dữ liệu gửi lên cho cả hai danh mục (`code` duy nhất, tối đa 30 ký tự, lưu in hoa; `name` tối đa 100 ký tự):
 
-| Mã | Khi nào |
-|---|---|
-| 400 | Dữ liệu sai định dạng (CCCD, SĐT, email, ngày sinh, thiếu trường); bộ phận/chức danh không có trong danh mục |
-| 401 | Chưa đăng nhập hoặc token hết hạn |
-| 403 | Không phải ADMIN, hoặc chưa đổi mật khẩu lần đầu |
-| 404 | Không tìm thấy hồ sơ, bộ phận, chức danh |
-| 409 | Trùng mã nhân viên, trùng CCCD, trùng mã danh mục, hoặc xóa hồ sơ đã gắn tài khoản |
+```json
+{
+  "code": "KT",
+  "name": "Kỹ thuật vận hành"
+}
+```
 
-Giao diện hiện `message` ngay tại màn hình (tiếng Việt, SRS 4.2).
+---
 
-## 5. Lưu ý cho giao diện
+## 4. Bảng mã phản hồi lỗi
 
-- Đổ ô chọn Bộ phận / Chức danh từ mục 3; phản hồi hồ sơ đã có sẵn `departmentName`, `jobPositionName`.
-- Tra cứu phải trả dưới 1 giây (NFR-PERF-001): gọi khi bấm Tìm, không gọi mỗi phím gõ.
-- Hộp thoại xác nhận trước khi lưu và trước khi xóa (SRS 4.1).
-- Tài khoản mới phải đổi mật khẩu lần đầu, nếu không mọi API trả 403.
+| Mã HTTP | Tình huống phát sinh |
+| :--- | :--- |
+| `400 Bad Request` | Sai định dạng CCCD/CMND, SĐT, email, ngày sinh ở tương lai, thiếu trường bắt buộc hoặc mã bộ phận/chức danh không tồn tại. |
+| `401 Unauthorized` | Thiếu token xác thực hoặc token đã hết hạn. |
+| `403 Forbidden` | Tài khoản gọi API không mang vai trò `ADMIN` hoặc chưa đổi mật khẩu lần đầu. |
+| `404 Not Found` | Không tìm thấy hồ sơ nhân sự, bộ phận hoặc chức danh theo `id`. |
+| `409 Conflict` | Trùng `employeeCode`, trùng `nationalId`, trùng `code` danh mục, hoặc xóa mềm hồ sơ đã liên kết tài khoản đăng nhập. |
