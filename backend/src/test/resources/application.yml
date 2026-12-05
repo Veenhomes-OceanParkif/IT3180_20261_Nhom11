@@ -33,6 +33,8 @@ app:
 
   hom:
     unit-code-regex: '^[A-Z]\d{3,4}$'
+    alert-days-ahead: 7
+    alert-cron: '-'
   crypto:
     national-id:
       aes-key: Test-AES-Key-For-BlueMoon-Integration-Tests

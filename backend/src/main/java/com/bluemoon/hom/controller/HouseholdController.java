@@ -52,7 +52,7 @@ public class HouseholdController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<HouseholdResponse>> createHousehold(
             @Valid @RequestBody HouseholdCreateRequest request,
             @AuthenticationPrincipal BlueMoonPrincipal principal,
@@ -66,7 +66,7 @@ public class HouseholdController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<HouseholdResponse>> updateHousehold(
             @PathVariable Long id,
             @Valid @RequestBody HouseholdUpdateRequest request,
@@ -80,7 +80,7 @@ public class HouseholdController {
     }
 
     @PostMapping("/{id}/change-head")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<HouseholdResponse>> changeHead(
             @PathVariable Long id,
             @Valid @RequestBody ChangeHeadRequest request,
@@ -94,7 +94,7 @@ public class HouseholdController {
     }
 
     @PostMapping("/{id}/end")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<HouseholdResponse>> endHousehold(
             @PathVariable Long id,
             @Valid @RequestBody EndHouseholdRequest request,

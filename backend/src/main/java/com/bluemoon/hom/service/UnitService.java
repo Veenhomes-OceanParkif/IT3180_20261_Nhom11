@@ -6,6 +6,7 @@ import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.audit.AuditTargetType;
 import com.bluemoon.common.crypto.NationalIdCrypto;
 import com.bluemoon.common.exception.BlueMoonException;
+import com.bluemoon.common.integration.FinanceDebtCheckProvider;
 import com.bluemoon.hom.dto.UnitCreateRequest;
 import com.bluemoon.hom.dto.UnitPartyResponse;
 import com.bluemoon.hom.dto.UnitResponse;
@@ -39,6 +40,7 @@ public class UnitService {
     private final ResidentRepository residentRepository;
     private final UnitPartyRepository unitPartyRepository;
     private final NationalIdCrypto nationalIdCrypto;
+    private final FinanceDebtCheckProvider financeDebtCheckProvider;
     private final AuditLogger auditLogger;
 
     @Value("${app.hom.unit-code-regex:^[A-Z]\\d{3,4}$}")
@@ -87,7 +89,8 @@ public class UnitService {
         }
 
         boolean areaChanged = unit.getAreaM2().compareTo(req.getAreaM2()) != 0;
-        boolean hadHousehold = householdRepository.existsByUnitId(id);
+        boolean hadHouseholdOrCharges = householdRepository.existsByUnitId(id)
+                || financeDebtCheckProvider.hasUnitCharges(id);
 
         unit.setUnitType(req.getUnitType());
         unit.setFloorNumber(req.getFloorNumber());
@@ -105,7 +108,7 @@ public class UnitService {
                 .clientIp(clientIp)
                 .build());
 
-        String warning = (areaChanged && hadHousehold)
+        String warning = (areaChanged && hadHouseholdOrCharges)
                 ? "Lưu ý: Thay đổi diện tích chỉ áp dụng cho các kỳ thu phát sinh sau, khoản thu cũ giữ nguyên snapshot."
                 : null;
         return toSummaryResponse(saved, warning);
@@ -120,7 +123,10 @@ public class UnitService {
             throw BlueMoonException.badRequest("Căn hộ đã ở trạng thái ngừng sử dụng");
         }
         if (householdRepository.existsByUnitId(id)) {
-            throw BlueMoonException.conflict("Căn hộ đã phát sinh hộ gia đình, không thể xóa/ngừng sử dụng");
+            throw BlueMoonException.conflict("Căn hộ đã phát sinh hộ gia đình, không thể xóa mềm/ngừng sử dụng");
+        }
+        if (financeDebtCheckProvider.hasUnitCharges(id)) {
+            throw BlueMoonException.conflict("Căn hộ đã phát sinh nghĩa vụ thu (charge), không thể xóa mềm/ngừng sử dụng");
         }
 
         unit.setActive(false);

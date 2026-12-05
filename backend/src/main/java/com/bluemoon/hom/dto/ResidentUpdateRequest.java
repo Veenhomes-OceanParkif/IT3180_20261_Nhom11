@@ -33,6 +33,10 @@ public class ResidentUpdateRequest {
     @Pattern(regexp = "^$|^\\d{10}$", message = "Số điện thoại phải gồm đúng 10 chữ số")
     private String phone;
 
+    @Email(message = "Email không đúng định dạng")
+    @Size(max = 150, message = "Email tối đa 150 ký tự")
+    private String email;
+
     @Size(max = 50)
     private String relationshipToHead;
 }

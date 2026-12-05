@@ -38,7 +38,7 @@ public class UnitPartyController {
     }
 
     @PostMapping("/units/{unitId}/parties")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitPartyResponse>> addParty(
             @PathVariable Long unitId,
             @Valid @RequestBody UnitPartyRequest request,
@@ -53,7 +53,7 @@ public class UnitPartyController {
     }
 
     @PutMapping("/unit-parties/{partyId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitPartyResponse>> updateParty(
             @PathVariable Long partyId,
             @Valid @RequestBody UnitPartyRequest request,
@@ -67,7 +67,7 @@ public class UnitPartyController {
     }
 
     @PatchMapping("/unit-parties/{partyId}/end")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitPartyResponse>> endParty(
             @PathVariable Long partyId,
             @Valid @RequestBody EndUnitPartyRequest request,

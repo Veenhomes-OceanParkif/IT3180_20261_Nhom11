@@ -20,6 +20,6 @@ public class TemporaryResidenceUpdateRequest {
     @Size(max = 255)
     private String note;
 
-    /** Nếu true: kết thúc sớm và trả ResidenceType về PERMANENT. */
+    /** Nếu true: kết thúc sớm và trả ResidenceType về PERMANENT_RESIDENCE. */
     private boolean endEarly;
 }

@@ -26,9 +26,13 @@ public class HouseholdResponse {
 
     private final Long currentHeadResidentId;
     private final String currentHeadName;
+    private final String currentHeadPhone;
+    private final String currentHeadEmail;
+    /** True nếu hộ ACTIVE nhưng hiện chưa có chủ hộ hiệu lực (UC-HOM-004 LC1). */
+    private final boolean missingHead;
     private final Integer activeMemberCount;
 
-    /** Cảnh báo khi kết thúc hộ vẫn còn công nợ (BR-FIN-007). */
+    /** Cảnh báo khi hộ đang thiếu chủ hộ (UC-HOM-004 LC1) hoặc khi kết thúc hộ vẫn còn công nợ (BR-FIN-007). */
     private final String warning;
 
     /** Chỉ có khi gọi API chi tiết hộ. */

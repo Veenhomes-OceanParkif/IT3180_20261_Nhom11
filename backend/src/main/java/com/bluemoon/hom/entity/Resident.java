@@ -50,6 +50,9 @@ public class Resident {
     @Column(name = "phone", length = 15)
     private String phone;
 
+    @Column(name = "email", length = 150)
+    private String email;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "lifecycle_status", nullable = false, length = 20)
     private ResidentLifecycleStatus lifecycleStatus = ResidentLifecycleStatus.ACTIVE;

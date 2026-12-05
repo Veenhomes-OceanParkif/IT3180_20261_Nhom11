@@ -36,6 +36,10 @@ public class ResidentCreateRequest {
     @Pattern(regexp = "^$|^\\d{10}$", message = "Số điện thoại phải gồm đúng 10 chữ số")
     private String phone;
 
+    @Email(message = "Email không đúng định dạng")
+    @Size(max = 150, message = "Email tối đa 150 ký tự")
+    private String email;
+
     @NotBlank(message = "Quan hệ với chủ hộ không được để trống")
     @Size(max = 50)
     private String relationshipToHead;
@@ -45,11 +49,11 @@ public class ResidentCreateRequest {
 
     private LocalDate joinedOn;
 
-    /** Bắt buộc khi residenceType == TEMP_RESIDENCE (UC-HOM-005 bước 4). */
+    /** Bắt buộc khi residenceType == TEMPORARY_RESIDENCE (UC-HOM-005 bước 4). */
     @Valid
     private TemporaryResidenceRequest temporaryResidence;
 
-    /** Bắt buộc khi residenceType == TEMP_ABSENCE (UC-HOM-005 bước 4). */
+    /** Bắt buộc khi residenceType == TEMPORARY_ABSENCE (UC-HOM-005 bước 4). */
     @Valid
     private TemporaryAbsenceRequest temporaryAbsence;
 }

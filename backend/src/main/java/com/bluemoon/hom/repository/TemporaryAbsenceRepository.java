@@ -24,4 +24,17 @@ public interface TemporaryAbsenceRepository extends JpaRepository<TemporaryAbsen
                                         @Param("start") LocalDate start,
                                         @Param("end") LocalDate end,
                                         @Param("excludeId") Long excludeId);
+
+    /** Lấy bản ghi tạm vắng chưa về của các thành viên đang TEMPORARY_ABSENCE sắp hết hạn / quá hạn (UC-HOM-009). */
+    @Query("""
+            select t from TemporaryAbsence t, HouseholdMembership m, Household h, Resident r
+            where t.membershipId = m.id
+              and m.leftOn is null
+              and m.residenceType = com.bluemoon.hom.entity.ResidenceType.TEMPORARY_ABSENCE
+              and h.id = m.householdId and h.status = com.bluemoon.hom.entity.HouseholdStatus.ACTIVE
+              and r.id = m.residentId and r.lifecycleStatus = com.bluemoon.hom.entity.ResidentLifecycleStatus.ACTIVE
+              and t.actualEndDate is null
+              and t.expectedEndDate <= :thresholdDate
+            """)
+    List<TemporaryAbsence> findExpiringOrOverdue(@Param("thresholdDate") LocalDate thresholdDate);
 }

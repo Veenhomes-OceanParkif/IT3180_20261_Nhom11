@@ -135,4 +135,72 @@ class ResidentAndTempServiceTest {
                 .isInstanceOf(BlueMoonException.class)
                 .extracting("status").isEqualTo(HttpStatus.CONFLICT);
     }
+
+    @Test
+    @DisplayName("UC-HOM-004 LC1 – Chủ hộ rời hộ chưa có người thay: chưa xác nhận → 409; đã xác nhận → lưu kèm cảnh báo thiếu chủ hộ")
+    void changeLifecycle_headDepartsWithoutReplacement_requiresConfirmThenWarns() {
+        Resident head = new Resident();
+        head.setId(10L);
+        head.setFullName("Trần Thị C");
+        head.setLifecycleStatus(ResidentLifecycleStatus.ACTIVE);
+
+        Household hh = new Household();
+        hh.setId(100L);
+        hh.setHouseholdCode("HH-A1205-02");
+        hh.setStatus(HouseholdStatus.ACTIVE);
+
+        HouseholdMembership headMem = new HouseholdMembership();
+        headMem.setId(1L);
+        headMem.setHouseholdId(100L);
+        headMem.setResidentId(10L);
+        headMem.setJoinedOn(LocalDate.of(2025, 3, 1));
+
+        HouseholdMembership otherMem = new HouseholdMembership();
+        otherMem.setId(2L);
+        otherMem.setHouseholdId(100L);
+        otherMem.setResidentId(11L);
+        otherMem.setJoinedOn(LocalDate.of(2025, 3, 1));
+
+        HouseholdHeadAssignment assignment = new HouseholdHeadAssignment();
+        assignment.setId(1L);
+        assignment.setHouseholdId(100L);
+        assignment.setResidentId(10L);
+        assignment.setFromDate(LocalDate.of(2025, 3, 1));
+
+        ResidentLifecycleRequest unconfirmed = new ResidentLifecycleRequest();
+        unconfirmed.setTargetStatus(ResidentLifecycleStatus.MOVED_OUT);
+        unconfirmed.setEffectiveDate(LocalDate.of(2026, 11, 15));
+        unconfirmed.setConfirmWithoutNewHead(false);
+
+        when(residentRepository.findById(10L)).thenReturn(Optional.of(head));
+        when(membershipRepository.findByResidentIdAndLeftOnIsNull(10L)).thenReturn(Optional.of(headMem));
+        when(headAssignmentRepository.findByHouseholdIdAndToDateIsNull(100L)).thenReturn(Optional.of(assignment));
+        when(membershipRepository.findByHouseholdIdAndLeftOnIsNull(100L)).thenReturn(List.of(headMem, otherMem));
+        when(householdRepository.findById(100L)).thenReturn(Optional.of(hh));
+
+        assertThatThrownBy(() -> residentService.changeLifecycle(10L, unconfirmed, 1L, "quanly1", "RESIDENT_MANAGER", "127.0.0.1"))
+                .isInstanceOf(BlueMoonException.class)
+                .extracting("status").isEqualTo(HttpStatus.CONFLICT);
+
+        // Khi cán bộ xác nhận confirmWithoutNewHead = true → cho phép lưu kèm cảnh báo
+        ResidentLifecycleRequest confirmed = new ResidentLifecycleRequest();
+        confirmed.setTargetStatus(ResidentLifecycleStatus.MOVED_OUT);
+        confirmed.setEffectiveDate(LocalDate.of(2026, 11, 15));
+        confirmed.setConfirmWithoutNewHead(true);
+
+        String expectedWarn = HouseholdService.missingHeadWarning("HH-A1205-02");
+        when(householdService.vacateCurrentHead(eq(hh), eq(LocalDate.of(2026, 11, 15)), any(), eq(1L), eq("quanly1"), eq("RESIDENT_MANAGER"), eq("127.0.0.1")))
+                .thenReturn(expectedWarn);
+        when(residentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(householdService.toMemberResponse(any(), any(), any(), any(), anyBoolean(), eq("RESIDENT_MANAGER"), eq(expectedWarn)))
+                .thenReturn(com.bluemoon.hom.dto.ResidentResponse.builder()
+                        .id(10L)
+                        .lifecycleStatus(ResidentLifecycleStatus.MOVED_OUT)
+                        .warning(expectedWarn)
+                        .build());
+
+        var res = residentService.changeLifecycle(10L, confirmed, 1L, "quanly1", "RESIDENT_MANAGER", "127.0.0.1");
+        assertThat(res.getLifecycleStatus()).isEqualTo(ResidentLifecycleStatus.MOVED_OUT);
+        assertThat(res.getWarning()).contains("thiếu chủ hộ");
+    }
 }

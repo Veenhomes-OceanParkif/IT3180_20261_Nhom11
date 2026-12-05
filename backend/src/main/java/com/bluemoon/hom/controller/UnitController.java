@@ -87,7 +87,7 @@ public class UnitController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitResponse>> createUnit(
             @Valid @RequestBody UnitCreateRequest request,
             @AuthenticationPrincipal BlueMoonPrincipal principal,
@@ -101,7 +101,7 @@ public class UnitController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitResponse>> updateUnit(
             @PathVariable Long id,
             @Valid @RequestBody UnitUpdateRequest request,
@@ -115,7 +115,7 @@ public class UnitController {
     }
 
     @PatchMapping("/{id}/deactivate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER')")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<UnitResponse>> deactivateUnit(
             @PathVariable Long id,
             @AuthenticationPrincipal BlueMoonPrincipal principal,

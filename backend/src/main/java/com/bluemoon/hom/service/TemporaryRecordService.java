@@ -84,7 +84,7 @@ public class TemporaryRecordService {
                 .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy nhân khẩu"));
 
         TemporaryResidence saved = createTempResidenceForMembership(mem, req, actorUsername);
-        mem.setResidenceType(ResidenceType.TEMP_RESIDENCE);
+        mem.setResidenceType(ResidenceType.TEMPORARY_RESIDENCE);
         membershipRepository.save(mem);
 
         residentHistoryService.record(
@@ -140,13 +140,13 @@ public class TemporaryRecordService {
         TemporaryResidence saved = tempResidenceRepository.save(tr);
 
         if (req.isEndEarly()) {
-            mem.setResidenceType(ResidenceType.PERMANENT);
+            mem.setResidenceType(ResidenceType.PERMANENT_RESIDENCE);
             membershipRepository.save(mem);
             residentHistoryService.record(
                     mem.getResidentId(), mem.getHouseholdId(),
                     "TEMP_RESIDENCE_ENDED",
-                    Map.of("residenceType", ResidenceType.TEMP_RESIDENCE.name()),
-                    Map.of("residenceType", ResidenceType.PERMANENT.name(), "endDate", saved.getEndDate().toString()),
+                    Map.of("residenceType", ResidenceType.TEMPORARY_RESIDENCE.name()),
+                    Map.of("residenceType", ResidenceType.PERMANENT_RESIDENCE.name(), "endDate", saved.getEndDate().toString()),
                     saved.getEndDate(), actorUsername);
         } else {
             residentHistoryService.record(
@@ -188,7 +188,7 @@ public class TemporaryRecordService {
                 .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy nhân khẩu"));
 
         TemporaryAbsence saved = createTempAbsenceForMembership(mem, req, actorUsername);
-        mem.setResidenceType(ResidenceType.TEMP_ABSENCE);
+        mem.setResidenceType(ResidenceType.TEMPORARY_ABSENCE);
         membershipRepository.save(mem);
 
         residentHistoryService.record(
@@ -245,14 +245,15 @@ public class TemporaryRecordService {
             if (req.getActualEndDate().isBefore(ta.getStartDate())) {
                 throw BlueMoonException.badRequest("Ngày về thực tế không được trước ngày đi (" + ta.getStartDate() + ")");
             }
+            checkNoOverlap(mem.getResidentId(), ta.getStartDate(), req.getActualEndDate(), null, ta.getId());
             ta.setActualEndDate(req.getActualEndDate());
-            mem.setResidenceType(ResidenceType.PERMANENT);
+            mem.setResidenceType(ResidenceType.PERMANENT_RESIDENCE);
             membershipRepository.save(mem);
             residentHistoryService.record(
                     mem.getResidentId(), mem.getHouseholdId(),
                     "TEMP_ABSENCE_RETURNED",
-                    Map.of("residenceType", ResidenceType.TEMP_ABSENCE.name()),
-                    Map.of("residenceType", ResidenceType.PERMANENT.name(), "actualEndDate", req.getActualEndDate().toString()),
+                    Map.of("residenceType", ResidenceType.TEMPORARY_ABSENCE.name()),
+                    Map.of("residenceType", ResidenceType.PERMANENT_RESIDENCE.name(), "actualEndDate", req.getActualEndDate().toString()),
                     req.getActualEndDate(), actorUsername);
         } else {
             LocalDate effectiveEnd = ta.getActualEndDate() != null ? ta.getActualEndDate() : ta.getExpectedEndDate();
