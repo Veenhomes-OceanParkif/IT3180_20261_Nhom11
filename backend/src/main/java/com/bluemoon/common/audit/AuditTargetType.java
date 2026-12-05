@@ -14,4 +14,7 @@ public final class AuditTargetType {
     public static final String HOUSEHOLD    = "HOUSEHOLD";
     public static final String RESIDENT     = "RESIDENT";
     public static final String EMPLOYEE     = "EMPLOYEE";
+    public static final String AUDIT_LOG    = "AUDIT_LOG";
+    public static final String FEE_TYPE     = "FEE_TYPE";
+    public static final String FEE_POLICY   = "FEE_POLICY";
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BlueMoon – AAS Sprint 1 Test Portal</title>
+    <title>BlueMoon – AAS & FIN Test Portal (Sprint 1 - 2)</title>
     <style>
         :root {
             --primary: #1e40af;
@@ -91,8 +91,8 @@
 
     <div class="header">
         <h1>
-            🏢 BlueMoon AAS Portal
-            <span class="badge">Sprint 1 (WBS 2.1.1 - 2.1.2)</span>
+            BlueMoon Test Portal
+            <span class="badge">AAS &amp; FIN (Sprint 1 - 2)</span>
         </h1>
         <div class="server-control">
             <span id="serverDot" class="status-dot"></span>
@@ -158,15 +158,33 @@
                         </div>
                         <span class="tag tag-disabled">FR-AAS-006</span>
                     </div>
+
+                    <div class="quick-btn" onclick="testAuditLogsSprint2()">
+                        <div>
+                            <strong>6. Tra cứu &amp; tải Excel Nhật ký thao tác (Sprint 2)</strong>
+                            <span>Đăng nhập Admin → Lọc GET /admin/audit-logs &amp; tải tệp audit-logs.xlsx</span>
+                        </div>
+                        <span class="tag tag-active">UC-AAS-004</span>
+                    </div>
+
+                    <div class="quick-btn" onclick="testFeePolicySprint2()">
+                        <div>
+                            <strong>7. Cấu hình Chính sách phí &amp; Chống chồng lấn (Sprint 2)</strong>
+                            <span>Tạo chính sách MGMT v1 → thử tạo trùng (409) → kết thúc v1 → tạo v2</span>
+                        </div>
+                        <span class="tag tag-active">UC-FIN-002</span>
+                    </div>
                 </div>
             </div>
 
             <!-- TABS CHO FORM TỰ TEST -->
             <div class="card">
-                <div class="tabs">
-                    <button class="tab-btn active" onclick="switchTab('tab-auth')">1. Đăng nhập / Đăng xuất</button>
-                    <button class="tab-btn" onclick="switchTab('tab-me')">2. Thông tin cá nhân & Đổi pass</button>
-                    <button class="tab-btn" onclick="switchTab('tab-admin')">3. Quản lý tài khoản (Admin)</button>
+                <div class="tabs" style="flex-wrap: wrap;">
+                    <button class="tab-btn active" onclick="switchTab('tab-auth')">1. Đăng nhập</button>
+                    <button class="tab-btn" onclick="switchTab('tab-me')">2. Hồ sơ &amp; Đổi pass</button>
+                    <button class="tab-btn" onclick="switchTab('tab-admin')">3. Tài khoản</button>
+                    <button class="tab-btn" onclick="switchTab('tab-audit')">4. Nhật ký (Audit)</button>
+                    <button class="tab-btn" onclick="switchTab('tab-fin')">5. Chính sách phí (FIN)</button>
                 </div>
 
                 <!-- TAB 1: AUTH -->
@@ -304,6 +322,154 @@
                         </table>
                     </div>
                 </div>
+
+                <!-- TAB 4: AUDIT LOGS (UC-AAS-004) -->
+                <div id="tab-audit" class="tab-content" style="display:none;">
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">Tra cứu &amp; Xuất Excel Nhật ký thao tác (UC-AAS-004 – ADMIN)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Từ ngày</label>
+                            <input type="date" id="audFrom">
+                        </div>
+                        <div class="form-group">
+                            <label>Đến ngày</label>
+                            <input type="date" id="audTo">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tài khoản (actorUsername)</label>
+                            <input type="text" id="audActor" placeholder="vd: admin">
+                        </div>
+                        <div class="form-group">
+                            <label>Loại thao tác (actionType)</label>
+                            <input type="text" id="audAction" placeholder="vd: LOGIN, POLICY_CREATED">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Đối tượng (targetType)</label>
+                            <select id="audTarget">
+                                <option value="">-- Tất cả đối tượng --</option>
+                                <option value="SYSTEM">SYSTEM</option>
+                                <option value="USER_ACCOUNT">USER_ACCOUNT</option>
+                                <option value="FEE_POLICY">FEE_POLICY</option>
+                                <option value="FEE_TYPE">FEE_TYPE</option>
+                                <option value="UNIT">UNIT</option>
+                                <option value="HOUSEHOLD">HOUSEHOLD</option>
+                                <option value="RESIDENT">RESIDENT</option>
+                                <option value="EMPLOYEE">EMPLOYEE</option>
+                                <option value="AUDIT_LOG">AUDIT_LOG</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Từ khóa chi tiết</label>
+                            <input type="text" id="audKeyword" placeholder="Tìm trong chi tiết...">
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doSearchAuditLogs()">Tìm nhật ký</button>
+                        <button class="btn btn-success" onclick="doExportAuditLogs()">Xuất Excel (.xlsx)</button>
+                    </div>
+                    <div style="overflow-x: auto; max-height: 280px; margin-top: 10px;">
+                        <table id="auditTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Thời điểm</th>
+                                    <th>Tài khoản</th>
+                                    <th>Thao tác</th>
+                                    <th>Đối tượng</th>
+                                    <th>Chi tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Nhấn "Tìm nhật ký" để xem</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 5: FEE POLICY (UC-FIN-002) -->
+                <div id="tab-fin" class="tab-content" style="display:none;">
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">Tạo Chính sách tính phí mới (UC-FIN-002 – ADMIN)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Loại khoản thu (FeeType)</label>
+                            <select id="fpFeeType"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Phương thức tính</label>
+                            <select id="fpMethod">
+                                <option value="PER_AREA">PER_AREA (Theo diện tích)</option>
+                                <option value="FIXED_PER_HOUSEHOLD">FIXED_PER_HOUSEHOLD (Cố định/hộ)</option>
+                                <option value="PER_VEHICLE">PER_VEHICLE (Theo phương tiện)</option>
+                                <option value="MANUAL_AMOUNT">MANUAL_AMOUNT (Nhập khi thu)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Đơn giá (VNĐ, &ge; 0)</label>
+                            <input type="number" step="0.01" id="fpPrice" value="7000">
+                        </div>
+                        <div class="form-group">
+                            <label>Chu kỳ</label>
+                            <select id="fpCycle">
+                                <option value="MONTHLY">MONTHLY (Hàng tháng)</option>
+                                <option value="ONE_TIME">ONE_TIME (Một lần)</option>
+                                <option value="PER_CAMPAIGN">PER_CAMPAIGN (Theo đợt)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Loại Unit áp dụng</label>
+                            <select id="fpUnitType">
+                                <option value="">-- Mọi loại căn hộ --</option>
+                                <option value="APARTMENT">APARTMENT</option>
+                                <option value="PENTHOUSE">PENTHOUSE</option>
+                                <option value="KIOSK">KIOSK</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Ghi chú</label>
+                            <input type="text" id="fpNote" placeholder="Ghi chú chính sách...">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Hiệu lực từ ngày *</label>
+                            <input type="date" id="fpFrom" value="2026-01-01">
+                        </div>
+                        <div class="form-group">
+                            <label>Hiệu lực đến ngày (để trống = vô thời hạn)</label>
+                            <input type="date" id="fpTo">
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doCreateFeePolicy()">Tạo chính sách mới</button>
+                        <button class="btn btn-secondary" onclick="doLoadFeePolicies()">Tải lại danh sách</button>
+                    </div>
+                    <div style="overflow-x: auto; max-height: 260px; margin-top: 10px;">
+                        <table id="policyTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Khoản thu</th>
+                                    <th>Phương thức</th>
+                                    <th>Đơn giá</th>
+                                    <th>Unit</th>
+                                    <th>Hiệu lực</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="7" style="text-align:center; color:#94a3b8;">Nhấn "Tải lại danh sách" để xem</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -424,6 +590,10 @@
 
             if (tabId === 'tab-admin') {
                 doListAccounts();
+            } else if (tabId === 'tab-audit') {
+                doSearchAuditLogs();
+            } else if (tabId === 'tab-fin') {
+                doLoadFeeTypesAndPolicies();
             }
         }
 
@@ -644,6 +814,202 @@
             } else {
                 alert('Chưa tạo tài khoản ketoan1. Hãy bấm nút kịch bản số 4 để tạo trước!');
             }
+        }
+
+        // --- SPRINT 2: AUDIT LOGS (UC-AAS-004) & FEE POLICY (UC-FIN-002) ---
+
+        function buildAuditQuery() {
+            const p = new URLSearchParams();
+            const from = document.getElementById('audFrom').value;
+            const to = document.getElementById('audTo').value;
+            const actor = document.getElementById('audActor').value.trim();
+            const action = document.getElementById('audAction').value.trim();
+            const target = document.getElementById('audTarget').value;
+            const kw = document.getElementById('audKeyword').value.trim();
+            if (from) p.append('fromDate', from);
+            if (to) p.append('toDate', to);
+            if (actor) p.append('actorUsername', actor);
+            if (action) p.append('actionType', action);
+            if (target) p.append('targetType', target);
+            if (kw) p.append('keyword', kw);
+            return p.toString();
+        }
+
+        async function doSearchAuditLogs() {
+            const qs = buildAuditQuery();
+            const res = await apiCall('GET', '/api/v1/admin/audit-logs' + (qs ? '?' + qs : ''));
+            const tbody = document.querySelector('#auditTable tbody');
+            tbody.innerHTML = '';
+            if (res.status !== 200 || !res.data.data || !res.data.data.content.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">Không có bản ghi phù hợp (cần đăng nhập ADMIN đã đổi mật khẩu)</td></tr>';
+                return;
+            }
+            res.data.data.content.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.id}</td>
+                    <td>${item.createdAt || ''}</td>
+                    <td><strong>${item.actorUsername || ''}</strong></td>
+                    <td><span class="tag tag-active">${item.actionType}</span></td>
+                    <td>${item.targetType || ''} ${item.targetId ? '#' + item.targetId : ''}</td>
+                    <td>${item.details || ''}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function doExportAuditLogs() {
+            const qs = buildAuditQuery();
+            const url = getBaseUrl() + '/api/v1/admin/audit-logs/export' + (qs ? '?' + qs : '');
+            const res = await fetch(url, {
+                headers: currentToken ? { 'Authorization': 'Bearer ' + currentToken } : {}
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ message: 'Không thể xuất Excel' }));
+                logResponse('GET', '/api/v1/admin/audit-logs/export', res.status, err, 0);
+                return;
+            }
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'audit-logs.xlsx';
+            a.click();
+            logResponse('GET', '/api/v1/admin/audit-logs/export', 200, { message: 'Đã tải tệp audit-logs.xlsx thành công' }, 0);
+            doSearchAuditLogs();
+        }
+
+        async function doLoadFeeTypesAndPolicies() {
+            const res = await apiCall('GET', '/api/v1/fin/fee-types');
+            if (res.status === 200 && Array.isArray(res.data.data)) {
+                const sel = document.getElementById('fpFeeType');
+                sel.innerHTML = '';
+                res.data.data.forEach(ft => {
+                    const opt = document.createElement('option');
+                    opt.value = ft.id;
+                    opt.textContent = `${ft.code} - ${ft.name} (${ft.category})`;
+                    sel.appendChild(opt);
+                });
+            }
+            await doLoadFeePolicies();
+        }
+
+        async function doLoadFeePolicies() {
+            const res = await apiCall('GET', '/api/v1/fin/fee-policies?size=50');
+            const tbody = document.querySelector('#policyTable tbody');
+            tbody.innerHTML = '';
+            if (res.status !== 200 || !res.data.data || !res.data.data.content.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">Chưa có chính sách phí nào</td></tr>';
+                return;
+            }
+            res.data.data.content.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${p.id}</td>
+                    <td><strong>${p.feeTypeCode || ''}</strong></td>
+                    <td>${p.calculationMethod}</td>
+                    <td>${Number(p.unitPrice).toLocaleString('vi-VN')} đ</td>
+                    <td>${p.unitType || 'Tất cả'}</td>
+                    <td>${p.effectiveFrom} &rarr; ${p.effectiveTo || 'Vô thời hạn'}</td>
+                    <td><button class="btn btn-warning btn-sm" onclick="endFeePolicyPrompt(${p.id}, '${p.effectiveFrom}')">Kết thúc</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function doCreateFeePolicy() {
+            const body = {
+                feeTypeId: Number(document.getElementById('fpFeeType').value),
+                calculationMethod: document.getElementById('fpMethod').value,
+                unitPrice: Number(document.getElementById('fpPrice').value),
+                billingCycle: document.getElementById('fpCycle').value,
+                unitType: document.getElementById('fpUnitType').value || null,
+                effectiveFrom: document.getElementById('fpFrom').value,
+                effectiveTo: document.getElementById('fpTo').value || null,
+                note: document.getElementById('fpNote').value.trim() || null
+            };
+            const res = await apiCall('POST', '/api/v1/fin/fee-policies', body);
+            if (res.status === 201) doLoadFeePolicies();
+        }
+
+        async function endFeePolicyPrompt(id, fromDate) {
+            const toDate = prompt('Nhập ngày kết thúc hiệu lực (yyyy-MM-dd, >= ' + fromDate + '):', '2026-06-30');
+            if (!toDate) return;
+            const res = await apiCall('PATCH', `/api/v1/fin/fee-policies/${id}/end`, { effectiveTo: toDate, note: 'Kết thúc từ Test Portal' });
+            if (res.status === 200) doLoadFeePolicies();
+        }
+
+        async function ensureActiveAdminSession() {
+            if (currentToken && currentUser && currentUser.role === 'ADMIN' && !currentUser.mustChangePassword) return true;
+            let r = await apiCall('POST', '/api/v1/auth/login', { username: 'admin', password: 'Admin@NewPass!1' }, false);
+            if (r.status !== 200) {
+                r = await apiCall('POST', '/api/v1/auth/login', { username: 'admin', password: 'Admin@12345' }, false);
+            }
+            if (r.status === 200 && r.data.data.accessToken) {
+                setSession(r.data.data.accessToken, r.data.data.user);
+                if (r.data.data.user.mustChangePassword) {
+                    const cp = await apiCall('POST', '/api/v1/me/change-password', {
+                        currentPassword: 'Admin@12345',
+                        newPassword: 'Admin@NewPass!1',
+                        confirmNewPassword: 'Admin@NewPass!1'
+                    });
+                    if (cp.status === 200) setSession(cp.data.data.accessToken, cp.data.data.user);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        async function testAuditLogsSprint2() {
+            if (!(await ensureActiveAdminSession())) return;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.querySelectorAll('.tab-btn')[3].classList.add('active');
+            document.getElementById('tab-audit').style.display = 'block';
+            await doSearchAuditLogs();
+            await doExportAuditLogs();
+        }
+
+        async function testFeePolicySprint2() {
+            if (!(await ensureActiveAdminSession())) return;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.querySelectorAll('.tab-btn')[4].classList.add('active');
+            document.getElementById('tab-fin').style.display = 'block';
+            await doLoadFeeTypesAndPolicies();
+            const fts = await apiCall('GET', '/api/v1/fin/fee-types');
+            const mgmt = (fts.data.data || []).find(f => f.code === 'MGMT');
+            if (!mgmt) return;
+            const p1 = await apiCall('POST', '/api/v1/fin/fee-policies', {
+                feeTypeId: mgmt.id,
+                calculationMethod: 'PER_AREA',
+                unitPrice: 7000,
+                billingCycle: 'MONTHLY',
+                unitType: 'PENTHOUSE',
+                effectiveFrom: '2027-01-01',
+                note: 'Chính sách tự động v1'
+            });
+            if (p1.status === 201) {
+                const pid = p1.data.data.id;
+                await apiCall('POST', '/api/v1/fin/fee-policies', {
+                    feeTypeId: mgmt.id,
+                    calculationMethod: 'PER_AREA',
+                    unitPrice: 8000,
+                    billingCycle: 'MONTHLY',
+                    unitType: 'PENTHOUSE',
+                    effectiveFrom: '2027-06-01'
+                });
+                await apiCall('PATCH', `/api/v1/fin/fee-policies/${pid}/end`, { effectiveTo: '2027-05-31', note: 'Đóng v1' });
+                await apiCall('POST', '/api/v1/fin/fee-policies', {
+                    feeTypeId: mgmt.id,
+                    calculationMethod: 'PER_AREA',
+                    unitPrice: 8000,
+                    billingCycle: 'MONTHLY',
+                    unitType: 'PENTHOUSE',
+                    effectiveFrom: '2027-06-01',
+                    note: 'Chính sách tự động v2'
+                });
+            }
+            await doLoadFeePolicies();
         }
     </script>
 </body>

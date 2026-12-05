@@ -11,9 +11,9 @@ import javafx.scene.layout.Region;
 
 /**
  * Khung chính sau đăng nhập. Tab hiển thị theo vai trò (RBAC):
- *  - ADMIN: Tài khoản (AAS), Nhân sự (HRM), Cư dân & căn hộ (HOM)
+ *  - ADMIN: Tài khoản (AAS), Nhật ký thao tác (AAS), Nhân sự (HRM), Chính sách phí (FIN), Cư dân & căn hộ (HOM - chỉ xem/xuất)
  *  - RESIDENT_MANAGER: Cư dân & căn hộ (HOM)
- *  - ACCOUNTANT: Cư dân & căn hộ (HOM, chỉ xem)
+ *  - ACCOUNTANT: Chính sách phí (FIN - quản lý loại khoản thu & xem chính sách), Cư dân & căn hộ (HOM - chỉ xem/xuất)
  */
 public class MainView extends BorderPane {
 
@@ -41,7 +41,11 @@ public class MainView extends BorderPane {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         if (session.isAdmin()) {
             tabs.getTabs().add(new Tab("Tài khoản", new AccountsView(session)));
+            tabs.getTabs().add(new Tab("Nhật ký thao tác", new AuditLogsView(session)));
             tabs.getTabs().add(new Tab("Nhân sự", new HrmView(session)));
+        }
+        if (session.isAdmin() || session.isAccountant()) {
+            tabs.getTabs().add(new Tab("Chính sách phí", new FeePolicyView(session)));
         }
         tabs.getTabs().add(new Tab("Cư dân & căn hộ", new HomView(session)));
         setCenter(tabs);

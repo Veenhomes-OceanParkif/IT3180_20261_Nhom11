@@ -55,4 +55,14 @@ public final class AuditActionType {
 
     // HOM – Xuất dữ liệu
     public static final String HOM_EXPORTED = "HOM_EXPORTED";
+
+    // AAS – Xuất nhật ký thao tác (UC-AAS-004 LC1)
+    public static final String AUDIT_LOG_EXPORTED = "AUDIT_LOG_EXPORTED";
+
+    // FIN – Loại khoản thu & Chính sách tính phí (UC-FIN-001, UC-FIN-002)
+    public static final String FEE_TYPE_CREATED      = "FEE_TYPE_CREATED";
+    public static final String FEE_TYPE_UPDATED      = "FEE_TYPE_UPDATED";
+    public static final String FEE_TYPE_DEACTIVATED  = "FEE_TYPE_DEACTIVATED";
+    public static final String POLICY_CREATED        = "POLICY_CREATED";
+    public static final String POLICY_ENDED          = "POLICY_ENDED";
 }

@@ -69,6 +69,12 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Không tìm thấy tài nguyên yêu cầu"));
     }
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponse.error("Phương thức HTTP không được hỗ trợ cho đường dẫn này"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
         log.error("[Exception] Lỗi hệ thống không xác định: {}", ex.getMessage(), ex);

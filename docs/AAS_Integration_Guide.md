@@ -212,3 +212,9 @@ Sau khi đổi thành công, API trả về đối tượng `LoginResponse` ch�
 ```
 
 Tài khoản mới tạo luôn có `status = ACTIVE` và `mustChangePassword = true`. Nếu truyền `employeeId`, hệ thống kiểm tra hồ sơ nhân sự tồn tại trong `HRM` và chưa gắn với bất kỳ tài khoản nào khác.
+
+### 3.4. Tra cứu và xuất Nhật ký thao tác (`UC-AAS-004` – `ADMIN`)
+
+- `GET /api/v1/admin/audit-logs?fromDate=&toDate=&actorUsername=&actionType=&targetType=&keyword=&page=0&size=20`: Truy vấn phân trang nhật ký thao tác theo thứ tự mới nhất trước (`fromDate <= toDate`).
+- `GET /api/v1/admin/audit-logs/{id}`: Xem chi tiết một bản ghi kiểm toán.
+- `GET /api/v1/admin/audit-logs/export`: Xuất danh sách kết quả lọc ra tệp `.xlsx` và tự động ghi nhận sự kiện `AUDIT_LOG_EXPORTED`.
