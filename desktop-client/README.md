@@ -1,6 +1,6 @@
 # BlueMoon Desktop Client (JavaFX 21)
 
-Ứng dụng giao diện máy tính để bàn dành cho nhân sự Ban quản trị chung cư BlueMoon, bao phủ các chức năng xác thực và hồ sơ cá nhân (`AAS`), quản trị tài khoản (`AAS`), hồ sơ nhân sự và danh mục (`HRM`), cùng quản lý căn hộ, hộ gia đình và nhân khẩu (`HOM`).
+Ứng dụng giao diện máy tính để bàn dành cho nhân sự Ban quản trị chung cư BlueMoon, bao phủ các chức năng xác thực, quản trị tài khoản và nhật ký thao tác (`AAS`), hồ sơ nhân sự và danh mục (`HRM`), loại khoản thu và chính sách tính phí (`FIN`), quản lý căn hộ, hộ gia đình và nhân khẩu (`HOM`), cùng tra cứu tổng hợp liên phân hệ (`REP`).
 
 Ứng dụng giao tiếp hoàn toàn qua REST API của Backend bằng chuẩn JSON + Bearer JWT, không kết nối trực tiếp tới cơ sở dữ liệu.
 
@@ -38,6 +38,6 @@ Các thẻ chức năng và nút thao tác trên màn hình chính được hi�
 
 | Vai trò | Khu vực hiển thị và quyền thao tác trên giao diện |
 | :--- | :--- |
-| `ADMIN` | Thẻ **Tài khoản**, thẻ **Nhật ký thao tác** (tra cứu, lọc, xuất Excel), thẻ **Nhân sự**, thẻ **Chính sách phí** (tạo và kết thúc hiệu lực chính sách tính phí), thẻ **Cư dân & căn hộ** (chỉ tra cứu và xuất Excel). |
-| `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** với đầy đủ thao tác thêm, cập nhật, ngừng sử dụng căn hộ, quản lý hộ gia đình, đổi chủ hộ, quản lý nhân khẩu và xuất Excel. |
-| `ACCOUNTANT` | Thẻ **Chính sách phí** (quản lý danh mục loại khoản thu và xem lịch sử chính sách tính phí), thẻ **Cư dân & căn hộ** ở chế độ tra cứu và xuất Excel (số CCCD/CMND hiển thị dạng che `****1234`). |
+| `ADMIN` | Thẻ **Tài khoản**, thẻ **Nhật ký thao tác**, thẻ **Nhân sự**, thẻ **Chính sách phí**, thẻ **Cư dân & căn hộ** (chỉ xem/xuất) và thẻ **Tra cứu tổng hợp** (xem đủ 3 khối Cư trú, Công nợ, Phương tiện). |
+| `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** (đầy đủ thao tác thêm/sửa/ngừng sử dụng/xuất Excel) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú + Phương tiện). |
+| `ACCOUNTANT` | Thẻ **Chính sách phí** (quản lý loại khoản thu, xem chính sách), thẻ **Cư dân & căn hộ** (chỉ xem/xuất, che CCCD `****1234`) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú che CCCD + Công nợ). |

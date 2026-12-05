@@ -14,7 +14,7 @@ IT3180_20261_Nhom11/
 ├── desktop-client/                 # Ứng dụng Desktop JavaFX 21 cho nhân sự Ban quản trị
 ├── docs/
 │   ├── AAS_Integration_Guide.md    # Quy ước tích hợp xác thực, phân quyền, Audit Log và hook liên phân hệ
-│   ├── api-specs/                  # Đặc tả REST API và bộ request mẫu (.http) cho AAS, HOM, HRM
+│   ├── api-specs/                  # Đặc tả REST API và bộ request mẫu (.http) cho AAS, HOM, HRM, FIN, REP
 │   ├── architecture/               # Sơ đồ kiến trúc, ERD và Class Diagram
 │   └── user-guides/                # Tài liệu hướng dẫn vận hành
 ├── infra/
@@ -77,7 +77,7 @@ Nếu Backend đặt tại địa chỉ khác, truyền tham số `-Dbluemoon.ap
 
 ### 3. Kiểm thử tự động
 
-Chạy toàn bộ unit test và integration test của Backend (122 test case cho AAS, HOM, HRM, FIN và thành phần dùng chung):
+Chạy toàn bộ unit test và integration test của Backend (127 test case cho AAS, HOM, HRM, FIN, REP và thành phần dùng chung):
 
 ```powershell
 cd backend
@@ -101,9 +101,9 @@ Hệ thống chỉ phục vụ nhân sự nội bộ được cấp tài khoản
 
 | Vai trò | Phạm vi quyền hạn chính |
 | :--- | :--- |
-| `ADMIN` | Quản lý tài khoản nội bộ và tra cứu/xuất Nhật ký thao tác (`AAS`), quản lý hồ sơ nhân sự và danh mục bộ phận/chức danh (`HRM`), cấu hình chính sách tính phí (`FIN`), tra cứu và xuất danh sách căn hộ/cư dân ở chế độ chỉ đọc. |
-| `RESIDENT_MANAGER` | Thêm, cập nhật, ngừng sử dụng căn hộ; quản lý chủ sở hữu/đại diện thuê, hộ gia đình, chủ hộ, nhân khẩu, tạm trú/tạm vắng, lịch sử biến động và cảnh báo hết hạn (`HOM`); quản lý phương tiện (`PRK`). |
-| `ACCOUNTANT` | Quản lý khoản thu, kỳ thu, nghĩa vụ thu, giao dịch thanh toán và công nợ (`FIN`); tra cứu và xuất danh sách căn hộ/hộ/nhân khẩu phục vụ thu phí (số CCCD/CMND được che dạng `****1234`). |
+| `ADMIN` | Quản lý tài khoản nội bộ và tra cứu/xuất Nhật ký thao tác (`AAS`), quản lý hồ sơ nhân sự và danh mục bộ phận/chức danh (`HRM`), cấu hình chính sách tính phí (`FIN`), tra cứu và xuất danh sách căn hộ/cư dân ở chế độ chỉ đọc (`HOM`), tra cứu tổng hợp toàn bộ các khối Cư trú – Công nợ – Phương tiện (`REP`). |
+| `RESIDENT_MANAGER` | Thêm, cập nhật, ngừng sử dụng căn hộ; quản lý chủ sở hữu/đại diện thuê, hộ gia đình, chủ hộ, nhân khẩu, tạm trú/tạm vắng, lịch sử biến động và cảnh báo hết hạn (`HOM`); quản lý phương tiện (`PRK`); tra cứu tổng hợp khối Cư trú và Phương tiện (`REP`). |
+| `ACCOUNTANT` | Quản lý khoản thu, kỳ thu, nghĩa vụ thu, giao dịch thanh toán và công nợ (`FIN`); tra cứu và xuất danh sách căn hộ/hộ/nhân khẩu phục vụ thu phí (`HOM`); tra cứu tổng hợp khối Cư trú và Công nợ (`REP`, số CCCD/CMND được che dạng `****1234`). |
 
 ### Tài khoản mặc định khi khởi động lần đầu
 
@@ -127,6 +127,7 @@ Trong lần đăng nhập đầu tiên, `MustChangePasswordFilter` chặn mọi 
 - Đặc tả API phân hệ Căn hộ & Cư dân (HOM): [docs/api-specs/hom-api.md](docs/api-specs/hom-api.md)
 - Đặc tả API phân hệ Hồ sơ nhân sự (HRM): [docs/api-specs/hrm-api.md](docs/api-specs/hrm-api.md)
 - Đặc tả API Loại khoản thu & Chính sách tính phí (FIN): [docs/api-specs/fin-policy-api.md](docs/api-specs/fin-policy-api.md)
+- Đặc tả API Tra cứu tổng hợp đa phân hệ (REP): [docs/api-specs/rep-unified-search-api.md](docs/api-specs/rep-unified-search-api.md)
 
 ---
 
