@@ -13,4 +13,16 @@ public class IntegrationDefaultsConfig {
     public FinanceDebtCheckProvider defaultFinanceDebtCheckProvider() {
         return new DefaultFinanceDebtCheckProvider();
     }
+
+    @Bean
+    @ConditionalOnMissingBean(FinanceSummaryQueryProvider.class)
+    public FinanceSummaryQueryProvider defaultFinanceSummaryQueryProvider() {
+        return new DefaultFinanceSummaryQueryProvider();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ParkingSummaryQueryProvider.class)
+    public ParkingSummaryQueryProvider defaultParkingSummaryQueryProvider() {
+        return new DefaultParkingSummaryQueryProvider();
+    }
 }

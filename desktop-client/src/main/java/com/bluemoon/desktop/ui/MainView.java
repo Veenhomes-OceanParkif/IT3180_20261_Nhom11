@@ -11,9 +11,9 @@ import javafx.scene.layout.Region;
 
 /**
  * Khung chính sau đăng nhập. Tab hiển thị theo vai trò (RBAC):
- *  - ADMIN: Tài khoản (AAS), Nhật ký thao tác (AAS), Nhân sự (HRM), Chính sách phí (FIN), Cư dân & căn hộ (HOM - chỉ xem/xuất)
- *  - RESIDENT_MANAGER: Cư dân & căn hộ (HOM)
- *  - ACCOUNTANT: Chính sách phí (FIN - quản lý loại khoản thu & xem chính sách), Cư dân & căn hộ (HOM - chỉ xem/xuất)
+ *  - ADMIN: Tài khoản (AAS), Nhật ký thao tác (AAS), Nhân sự (HRM), Chính sách phí (FIN), Cư dân & căn hộ (HOM - chỉ xem/xuất), Tra cứu tổng hợp (REP)
+ *  - RESIDENT_MANAGER: Cư dân & căn hộ (HOM), Tra cứu tổng hợp (REP)
+ *  - ACCOUNTANT: Chính sách phí (FIN - quản lý loại khoản thu & xem chính sách), Cư dân & căn hộ (HOM - chỉ xem/xuất), Tra cứu tổng hợp (REP)
  */
 public class MainView extends BorderPane {
 
@@ -39,6 +39,14 @@ public class MainView extends BorderPane {
 
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        java.util.function.Consumer<String> selectTabByTitle = title -> {
+            for (Tab t : tabs.getTabs()) {
+                if (title.equals(t.getText())) {
+                    tabs.getSelectionModel().select(t);
+                    break;
+                }
+            }
+        };
         if (session.isAdmin()) {
             tabs.getTabs().add(new Tab("Tài khoản", new AccountsView(session)));
             tabs.getTabs().add(new Tab("Nhật ký thao tác", new AuditLogsView(session)));
@@ -48,6 +56,7 @@ public class MainView extends BorderPane {
             tabs.getTabs().add(new Tab("Chính sách phí", new FeePolicyView(session)));
         }
         tabs.getTabs().add(new Tab("Cư dân & căn hộ", new HomView(session)));
+        tabs.getTabs().add(new Tab("Tra cứu tổng hợp", new UnifiedSearchView(session, selectTabByTitle)));
         setCenter(tabs);
     }
 }

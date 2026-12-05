@@ -17,7 +17,7 @@ com.bluemoon
 │   ├── crypto/        # NationalIdCrypto (AES-GCM + HMAC-SHA256 + mask)
 │   ├── entity/        # AuditLog (bảng audit_logs chỉ ghi thêm)
 │   ├── exception/     # ApiResponse, BlueMoonException, GlobalExceptionHandler
-│   ├── integration/   # EmployeeExistenceChecker, FinanceDebtCheckProvider, HouseholdQueryService
+│   ├── integration/   # Hook kiểm tra ràng buộc và Query Provider liên phân hệ (HRM, HOM, FIN, PRK, REP)
 │   ├── repository/    # AuditLogRepository
 │   └── service/       # AuditLogService
 ├── aas/               # Xác thực JWT, phân quyền RBAC, quản lý tài khoản nội bộ
@@ -88,6 +88,9 @@ entity.setNationalIdLast4(p.last4());
 | `EmployeeAccountLinkChecker` | `HRM` | `AasEmployeeAccountLinkChecker` (`AAS`) | Chặn xóa mềm hồ sơ nhân sự đang liên kết với tài khoản đăng nhập (`BR-HRM-002`). |
 | `FinanceDebtCheckProvider` | `HOM` | `DefaultFinanceDebtCheckProvider` (sẽ thay bằng bean của `FIN` ở Sprint 2) | Kiểm tra căn hộ đã phát sinh `Charge` trước khi ngừng sử dụng (`UC-HOM-001`) và kiểm tra công nợ hộ khi kết thúc cư trú (`BR-FIN-007`). |
 | `HouseholdQueryService` | `FIN`, `PRK`, `REP` | `HouseholdQueryServiceImpl` (`HOM`) | Truy vấn thông tin căn hộ và hộ gia đình đang hoạt động mà không đọc trực tiếp bảng của `HOM`. |
+| `ResidencySummaryQueryProvider` | `REP` | `HomResidencySummaryQueryProvider` (`HOM`) | Cung cấp thông tin tổng hợp cư trú theo mã căn hộ hoặc CCCD cho `UC-REP-002`. |
+| `FinanceSummaryQueryProvider` | `REP` | `DefaultFinanceSummaryQueryProvider` (thay bằng bean của `FIN` khi có `HouseholdCharge`) | Cung cấp tổng quan phải thu, đã thu và công nợ của hộ cho `UC-REP-002`. |
+| `ParkingSummaryQueryProvider` | `REP` | `DefaultParkingSummaryQueryProvider` (thay bằng bean của `PRK` khi hợp nhất) | Cung cấp danh sách biển số và thẻ xe đang hoạt động của căn hộ cho `UC-REP-002`. |
 
 ### 2.4. Trích xuất người dùng hiện hành và phân quyền `@PreAuthorize`
 
@@ -108,7 +111,7 @@ Quy ước phân quyền theo SRS (`BR-PRM-001`):
 
 - Quản trị tài khoản (`/api/v1/admin/**`) và quản lý nhân sự (`/api/v1/hrm/**`): `@PreAuthorize("hasRole('ADMIN')")`.
 - Các API thay đổi dữ liệu cư trú và cảnh báo tạm trú/tạm vắng (`HOM`): `@PreAuthorize("hasRole('RESIDENT_MANAGER')")`.
-- Các API tra cứu căn hộ, hộ gia đình, nhân khẩu và xuất danh sách căn hộ (`UC-HOM-007`): `@PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER', 'ACCOUNTANT')")`.
+- Các API tra cứu căn hộ, hộ gia đình, nhân khẩu, xuất danh sách căn hộ (`UC-HOM-007`) và tra cứu tổng hợp liên phân hệ `/api/v1/rep/unified-search` (`UC-REP-002`): `@PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER', 'ACCOUNTANT')")`, kết hợp lọc phạm vi khối dữ liệu và che CCCD theo vai trò ở tầng `Service`.
 - `MustChangePasswordFilter` tự động chặn với mã `403` mọi yêu cầu ngoài `/api/v1/me`, `/api/v1/me/change-password` và `/api/v1/auth/logout` khi `mustChangePassword = true`.
 - `CustomAccessDeniedHandler` tự động ghi nhận `ACCESS_DENIED` vào Audit Log mỗi khi trả mã `403`.
 

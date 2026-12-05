@@ -19,7 +19,7 @@ backend/
     │   │   │   ├── crypto/             # NationalIdCrypto (mã hóa AES-GCM + băm HMAC-SHA256)
     │   │   │   ├── entity/             # AuditLog (bảng audit_logs chỉ ghi thêm)
     │   │   │   ├── exception/          # ApiResponse, BlueMoonException, GlobalExceptionHandler
-    │   │   │   ├── integration/        # Hook liên phân hệ (HRM, HOM, FIN)
+    │   │   │   ├── integration/        # Hook và Query Provider liên phân hệ (HRM, HOM, FIN, PRK, REP)
     │   │   │   ├── repository/         # AuditLogRepository
     │   │   │   └── service/            # AuditLogService (Propagation.REQUIRES_NEW)
     │   │   ├── aas/                    # Xác thực JWT, phân quyền RBAC, tài khoản nội bộ
@@ -27,12 +27,12 @@ backend/
     │   │   ├── hrm/                    # Hồ sơ nhân sự, bộ phận, chức danh
     │   │   ├── fin/                    # Loại khoản thu & Chính sách tính phí (UC-FIN-001, UC-FIN-002)
     │   │   ├── prk/                    # Khung package phân hệ Phương tiện & Thẻ xe (Sprint 3)
-    │   │   └── rep/                    # Khung package phân hệ Thống kê & Báo cáo (Sprint 2–3)
+    │   │   └── rep/                    # Tra cứu tổng hợp đa phân hệ (UC-REP-002) & Báo cáo
     │   └── resources/
     │       ├── application.yml
     │       ├── static/index.html       # Trang kiểm thử API nội bộ
     │       └── db/migration/           # Kịch bản Flyway V1 (AAS), V2 (HOM), V3 (HRM), V4 (FIN)
-    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp (122 test)
+    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp (127 test)
 ```
 
 ---
@@ -129,6 +129,12 @@ backend/
 | `GET` | `/api/v1/fin/fee-policies/{id}` | `ADMIN`, `ACCOUNTANT` | Chi tiết một bản ghi chính sách tính phí |
 | `POST` | `/api/v1/fin/fee-policies` | `ADMIN` | Tạo phiên bản chính sách tính phí mới (kiểm tra chống chồng lấn) |
 | `PATCH` | `/api/v1/fin/fee-policies/{id}/end` | `ADMIN` | Kết thúc hiệu lực một chính sách tính phí |
+
+### 6. Tra cứu tổng hợp đa phân hệ (`UC-REP-002`)
+
+| Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/rep/unified-search?query=...` | `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` | Tra cứu nhanh theo mã căn hộ hoặc CCCD/CMND (lọc khối Cư trú/Công nợ/Phương tiện theo vai trò) |
 
 ---
 
