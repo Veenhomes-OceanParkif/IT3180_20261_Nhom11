@@ -25,14 +25,14 @@ backend/
     │   │   ├── aas/                    # Xác thực JWT, phân quyền RBAC, tài khoản nội bộ
     │   │   ├── hom/                    # Căn hộ, chủ sở hữu, hộ gia đình, nhân khẩu, tạm trú/tạm vắng
     │   │   ├── hrm/                    # Hồ sơ nhân sự, bộ phận, chức danh
-    │   │   ├── fin/                    # Khung package phân hệ Thu phí & Công nợ (Sprint 2)
+    │   │   ├── fin/                    # Loại khoản thu & Chính sách tính phí (UC-FIN-001, UC-FIN-002)
     │   │   ├── prk/                    # Khung package phân hệ Phương tiện & Thẻ xe (Sprint 3)
     │   │   └── rep/                    # Khung package phân hệ Thống kê & Báo cáo (Sprint 2–3)
     │   └── resources/
     │       ├── application.yml
     │       ├── static/index.html       # Trang kiểm thử API nội bộ
-    │       └── db/migration/           # Kịch bản Flyway V1 (AAS), V2 (HOM), V3 (HRM)
-    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp (111 test)
+    │       └── db/migration/           # Kịch bản Flyway V1 (AAS), V2 (HOM), V3 (HRM), V4 (FIN)
+    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp (122 test)
 ```
 
 ---
@@ -49,7 +49,7 @@ backend/
 | `PUT` | `/api/v1/me` | Đã xác thực | Cập nhật họ tên, số điện thoại (10 chữ số hoặc rỗng để xóa), email |
 | `POST` | `/api/v1/me/change-password` | Đã xác thực | Đổi mật khẩu và nhận lại JWT mới (`mustChangePassword = false`) |
 
-### 2. Quản trị tài khoản (`UC-AAS-003`)
+### 2. Quản trị tài khoản & Nhật ký thao tác (`UC-AAS-003`, `UC-AAS-004`)
 
 | Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
 | :--- | :--- | :--- | :--- |
@@ -60,6 +60,9 @@ backend/
 | `PATCH` | `/api/v1/admin/accounts/{id}/status` | `ADMIN` | Vô hiệu hóa (`DISABLED`) hoặc kích hoạt lại (`ACTIVE`) |
 | `POST` | `/api/v1/admin/accounts/{id}/unlock` | `ADMIN` | Mở khóa sớm cho tài khoản đang ở trạng thái `LOCKED` |
 | `POST` | `/api/v1/admin/accounts/{id}/reset-password` | `ADMIN` | Đặt lại mật khẩu tạm và buộc đổi ở lần đăng nhập kế tiếp |
+| `GET` | `/api/v1/admin/audit-logs` | `ADMIN` | Tra cứu, lọc phân trang nhật ký thao tác theo ngày, tài khoản, hành vi |
+| `GET` | `/api/v1/admin/audit-logs/{id}` | `ADMIN` | Xem chi tiết một bản ghi nhật ký thao tác |
+| `GET` | `/api/v1/admin/audit-logs/export` | `ADMIN` | Xuất kết quả lọc nhật ký thao tác ra tệp Excel (`.xlsx`) |
 
 ### 3. Căn hộ, Hộ gia đình & Nhân khẩu (`UC-HOM-001` .. `UC-HOM-009`)
 
@@ -111,6 +114,21 @@ backend/
 | `POST` | `/api/v1/hrm/employees` | `ADMIN` | Tạo hồ sơ nhân sự (mã hóa CCCD bằng AES-GCM, lưu chỉ mục HMAC) |
 | `PUT` | `/api/v1/hrm/employees/{id}` | `ADMIN` | Cập nhật thông tin và trạng thái làm việc (`WORKING`, `ON_LEAVE`, `RESIGNED`) |
 | `DELETE` | `/api/v1/hrm/employees/{id}` | `ADMIN` | Xóa mềm sang `RESIGNED` (từ chối `409` nếu hồ sơ đang gắn với tài khoản) |
+
+### 5. Loại khoản thu & Chính sách tính phí (`UC-FIN-001`, `UC-FIN-002`)
+
+| Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/fin/fee-types` | `ADMIN`, `ACCOUNTANT` | Danh sách loại khoản thu (`SVC`, `MGMT`, `PRK`, `DONATE`...) |
+| `GET` | `/api/v1/fin/fee-types/{id}` | `ADMIN`, `ACCOUNTANT` | Chi tiết loại khoản thu |
+| `POST` | `/api/v1/fin/fee-types` | `ACCOUNTANT` | Thêm loại khoản thu mới |
+| `PUT` | `/api/v1/fin/fee-types/{id}` | `ACCOUNTANT` | Cập nhật tên và mô tả loại khoản thu |
+| `PATCH` | `/api/v1/fin/fee-types/{id}/deactivate` | `ACCOUNTANT` | Ngừng sử dụng loại khoản thu |
+| `GET` | `/api/v1/fin/fee-policies` | `ADMIN`, `ACCOUNTANT` | Tra cứu, lọc phân trang chính sách tính phí |
+| `GET` | `/api/v1/fin/fee-types/{feeTypeId}/policies` | `ADMIN`, `ACCOUNTANT` | Lịch sử các phiên bản chính sách của một loại khoản thu |
+| `GET` | `/api/v1/fin/fee-policies/{id}` | `ADMIN`, `ACCOUNTANT` | Chi tiết một bản ghi chính sách tính phí |
+| `POST` | `/api/v1/fin/fee-policies` | `ADMIN` | Tạo phiên bản chính sách tính phí mới (kiểm tra chống chồng lấn) |
+| `PATCH` | `/api/v1/fin/fee-policies/{id}/end` | `ADMIN` | Kết thúc hiệu lực một chính sách tính phí |
 
 ---
 

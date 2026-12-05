@@ -38,6 +38,6 @@ Các thẻ chức năng và nút thao tác trên màn hình chính được hi�
 
 | Vai trò | Khu vực hiển thị và quyền thao tác trên giao diện |
 | :--- | :--- |
-| `ADMIN` | Thẻ **Tài khoản** (tạo, sửa, khóa/mở khóa, đặt lại mật khẩu), thẻ **Nhân sự** (hồ sơ nhân sự, bộ phận, chức danh), thẻ **Cư dân & căn hộ** (chỉ tra cứu và xuất Excel). |
+| `ADMIN` | Thẻ **Tài khoản**, thẻ **Nhật ký thao tác** (tra cứu, lọc, xuất Excel), thẻ **Nhân sự**, thẻ **Chính sách phí** (tạo và kết thúc hiệu lực chính sách tính phí), thẻ **Cư dân & căn hộ** (chỉ tra cứu và xuất Excel). |
 | `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** với đầy đủ thao tác thêm, cập nhật, ngừng sử dụng căn hộ, quản lý hộ gia đình, đổi chủ hộ, quản lý nhân khẩu và xuất Excel. |
-| `ACCOUNTANT` | Thẻ **Cư dân & căn hộ** ở chế độ tra cứu và xuất Excel (các nút thêm/sửa/xóa được ẩn; số CCCD/CMND do Backend trả về dưới dạng che `****1234`). |
+| `ACCOUNTANT` | Thẻ **Chính sách phí** (quản lý danh mục loại khoản thu và xem lịch sử chính sách tính phí), thẻ **Cư dân & căn hộ** ở chế độ tra cứu và xuất Excel (số CCCD/CMND hiển thị dạng che `****1234`). |
