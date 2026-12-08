@@ -14,7 +14,7 @@ import java.util.*;
  */
 public class FormDialog {
 
-    public enum Kind { TEXT, PASSWORD, DATE, COMBO, INTEGER, DECIMAL }
+    public enum Kind { TEXT, PASSWORD, DATE, COMBO, INTEGER, DECIMAL, CHECKBOX }
 
     public record Option(Object value, String label) {
         @Override
@@ -63,6 +63,10 @@ public class FormDialog {
             Field f = new Field(key, label, Kind.COMBO);
             f.options = options;
             return f;
+        }
+
+        public static Field checkbox(String key, String label) {
+            return new Field(key, label, Kind.CHECKBOX);
         }
 
         public Field required() {
@@ -138,6 +142,11 @@ public class FormDialog {
                     cb.setMaxWidth(Double.MAX_VALUE);
                     yield cb;
                 }
+                case CHECKBOX -> {
+                    CheckBox chk = new CheckBox();
+                    chk.setSelected(Boolean.TRUE.equals(f.initial));
+                    yield chk;
+                }
                 default -> {
                     TextField tf = new TextField(f.initial == null ? "" : f.initial.toString());
                     tf.setPrefWidth(280);
@@ -167,6 +176,7 @@ public class FormDialog {
         return switch (f.kind) {
             case DATE -> ((DatePicker) c).getValue();
             case COMBO -> ((ComboBox<?>) c).getValue();
+            case CHECKBOX -> ((CheckBox) c).isSelected();
             default -> {
                 String s = ((TextInputControl) c).getText();
                 yield s == null ? "" : s.trim();
@@ -176,6 +186,7 @@ public class FormDialog {
 
     private static String validate(List<Field> fields, Map<String, Control> controls) {
         for (Field f : fields) {
+            if (f.kind == Kind.CHECKBOX) continue;
             Object v = raw(f, controls.get(f.key));
             boolean empty = v == null || v.toString().isBlank();
             if (f.kind == Kind.DATE) {
@@ -204,6 +215,10 @@ public class FormDialog {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Field f : fields) {
             Object v = raw(f, controls.get(f.key));
+            if (f.kind == Kind.CHECKBOX) {
+                out.put(f.key, Boolean.TRUE.equals(v));
+                continue;
+            }
             if (v == null || v.toString().isBlank()) continue;
             switch (f.kind) {
                 case DATE -> out.put(f.key, v.toString());
