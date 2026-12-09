@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BlueMoon – AAS, FIN &amp; REP Test Portal (Sprint 1 - 3)</title>
+    <title>BlueMoon – AAS, HOM, FIN &amp; REP Test Portal (Sprint 1 - 3)</title>
     <style>
         :root {
             --primary: #1e40af;
@@ -92,7 +92,7 @@
     <div class="header">
         <h1>
             BlueMoon Test Portal
-            <span class="badge">AAS · FIN · REP</span>
+            <span class="badge">AAS · HOM · FIN · REP</span>
         </h1>
         <div class="server-control">
             <span id="serverDot" class="status-dot"></span>
@@ -182,6 +182,14 @@
                         </div>
                         <span class="tag tag-active">UC-REP-002</span>
                     </div>
+
+                    <div class="quick-btn" onclick="testHomLifecycleAndAlertsSprint2()">
+                        <div>
+                            <strong>9. Cư dân, Lịch sử biến động &amp; Cảnh báo tạm trú (Sprint 2)</strong>
+                            <span>RESIDENT_MANAGER tạo căn hộ + hộ + nhân khẩu tạm trú sắp hết hạn → Lịch sử &amp; Cảnh báo</span>
+                        </div>
+                        <span class="tag tag-active">UC-HOM-008/009</span>
+                    </div>
                 </div>
             </div>
 
@@ -194,6 +202,7 @@
                     <button class="tab-btn" onclick="switchTab('tab-audit')">4. Nhật ký (Audit)</button>
                     <button class="tab-btn" onclick="switchTab('tab-fin')">5. Chính sách phí (FIN)</button>
                     <button class="tab-btn" onclick="switchTab('tab-rep')">6. Tra cứu tổng hợp (REP)</button>
+                    <button class="tab-btn" onclick="switchTab('tab-hom')">7. Căn hộ &amp; Cư dân (HOM)</button>
                 </div>
 
                 <!-- TAB 1: AUTH -->
@@ -212,6 +221,7 @@
                         <button class="btn btn-secondary btn-sm" onclick="setLoginFields('admin', 'Admin@12345')">Điền Admin gốc</button>
                         <button class="btn btn-secondary btn-sm" onclick="setLoginFields('admin', 'Admin@NewPass!1')">Điền Admin mới</button>
                         <button class="btn btn-secondary btn-sm" onclick="setLoginFields('ketoan1', 'Temp@12345')">Điền Kế toán</button>
+                        <button class="btn btn-secondary btn-sm" onclick="setLoginFields('quanly_hom', 'Rm@NewPass1')">Điền QL Cư dân</button>
                     </div>
                 </div>
 
@@ -492,6 +502,126 @@
                     </div>
                     <div id="repSummaryBox" style="margin-top: 12px; font-size: 0.84rem;"></div>
                 </div>
+
+                <!-- TAB 7: HOM (UC-HOM-001..009) -->
+                <div id="tab-hom" class="tab-content" style="display:none;">
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">1. Quản lý &amp; Xuất Excel Căn hộ (UC-HOM-001, UC-HOM-007)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mã căn hộ *</label>
+                            <input type="text" id="homUnitCode" value="B2208" placeholder="vd: B2208">
+                        </div>
+                        <div class="form-group">
+                            <label>Loại không gian</label>
+                            <select id="homUnitType">
+                                <option value="APARTMENT">APARTMENT (Căn hộ)</option>
+                                <option value="PENTHOUSE">PENTHOUSE</option>
+                                <option value="KIOSK">KIOSK</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tầng *</label>
+                            <input type="number" id="homFloor" value="22" min="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Diện tích (m²) *</label>
+                            <input type="number" step="0.01" id="homArea" value="76.5">
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doCreateHomUnit()">Tạo căn hộ (POST /hom/units)</button>
+                        <button class="btn btn-secondary" onclick="doLoadHomUnits()">Tải danh sách căn hộ</button>
+                        <button class="btn btn-success" onclick="doExportHomUnits()">Xuất Excel (.xlsx)</button>
+                    </div>
+                    <div style="overflow-x: auto; max-height: 190px; margin-top: 8px;">
+                        <table id="homUnitsTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Mã căn</th>
+                                    <th>Loại</th>
+                                    <th>Tầng</th>
+                                    <th>m²</th>
+                                    <th>Cư trú</th>
+                                    <th>Hộ / Chủ hộ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="7" style="text-align:center; color:#94a3b8;">Nhấn "Tải danh sách căn hộ" để xem</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border);">
+
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">2. Cảnh báo hết hạn Tạm trú / Tạm vắng (UC-HOM-009 – RESIDENT_MANAGER)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Số ngày báo trước (ngưỡng cảnh báo)</label>
+                            <input type="number" id="homAlertDays" value="7" min="1">
+                        </div>
+                        <div class="form-group" style="display:flex; align-items:flex-end; gap:6px;">
+                            <button class="btn btn-primary" onclick="doLoadHomAlerts()">Xem cảnh báo</button>
+                            <button class="btn btn-warning" onclick="doSaveHomAlertConfig()">Lưu ngưỡng mặc định</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto; max-height: 180px;">
+                        <table id="homAlertsTable">
+                            <thead>
+                                <tr>
+                                    <th>Loại</th>
+                                    <th>Nhân khẩu</th>
+                                    <th>Căn hộ</th>
+                                    <th>Hộ</th>
+                                    <th>Hết hạn</th>
+                                    <th>Tình trạng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Nhấn "Xem cảnh báo" (cần RESIDENT_MANAGER)</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border);">
+
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">3. Lịch sử biến động nhân khẩu (UC-HOM-008 – RESIDENT_MANAGER)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Tra cứu theo</label>
+                            <select id="homHistScope">
+                                <option value="householdId">Hộ gia đình (householdId)</option>
+                                <option value="residentId">Nhân khẩu (residentId)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>ID đối tượng *</label>
+                            <input type="number" id="homHistTargetId" placeholder="vd: 1" min="1">
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doLoadHomHistory()">Xem lịch sử biến động (GET /hom/histories)</button>
+                    </div>
+                    <div style="overflow-x: auto; max-height: 190px; margin-top: 8px;">
+                        <table id="homHistoryTable">
+                            <thead>
+                                <tr>
+                                    <th>Ngày HL</th>
+                                    <th>Sự kiện</th>
+                                    <th>Nhân khẩu</th>
+                                    <th>Hộ</th>
+                                    <th>Giá trị mới</th>
+                                    <th>Người ghi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="6" style="text-align:center; color:#94a3b8;">Nhập ID hộ / nhân khẩu và bấm "Xem lịch sử biến động"</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -616,6 +746,9 @@
                 doSearchAuditLogs();
             } else if (tabId === 'tab-fin') {
                 doLoadFeeTypesAndPolicies();
+            } else if (tabId === 'tab-hom') {
+                doLoadHomUnits();
+                doLoadHomAlerts();
             }
         }
 
@@ -1097,6 +1230,242 @@
             document.getElementById('tab-rep').style.display = 'block';
             document.getElementById('repQuery').value = 'A9901';
             await doUnifiedSearch();
+        }
+
+        // --- SPRINT 2 HOM: CĂN HỘ, LỊCH SỬ BIẾN ĐỘNG (UC-HOM-008) & CẢNH BÁO HẾT HẠN (UC-HOM-009) ---
+
+        function isoOffsetDays(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            return d.toISOString().slice(0, 10);
+        }
+
+        async function ensureActiveResidentManagerSession() {
+            if (currentToken && currentUser && currentUser.role === 'RESIDENT_MANAGER' && !currentUser.mustChangePassword) {
+                return true;
+            }
+            if (!(await ensureActiveAdminSession())) return false;
+            await apiCall('POST', '/api/v1/admin/accounts', {
+                username: 'quanly_hom',
+                fullName: 'Cán bộ Quản lý Cư dân',
+                role: 'RESIDENT_MANAGER',
+                temporaryPassword: 'Temp@12345'
+            });
+            let rmLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'quanly_hom', password: 'Rm@NewPass1' }, false);
+            if (rmLogin.status !== 200) {
+                rmLogin = await apiCall('POST', '/api/v1/auth/login', { username: 'quanly_hom', password: 'Temp@12345' }, false);
+            }
+            if (rmLogin.status === 200 && rmLogin.data.data && rmLogin.data.data.accessToken) {
+                setSession(rmLogin.data.data.accessToken, rmLogin.data.data.user);
+                if (rmLogin.data.data.user.mustChangePassword) {
+                    const cp = await apiCall('POST', '/api/v1/me/change-password', {
+                        currentPassword: 'Temp@12345',
+                        newPassword: 'Rm@NewPass1',
+                        confirmNewPassword: 'Rm@NewPass1'
+                    });
+                    if (cp.status === 200) setSession(cp.data.data.accessToken, cp.data.data.user);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        async function doCreateHomUnit() {
+            const body = {
+                unitCode: document.getElementById('homUnitCode').value.trim(),
+                unitType: document.getElementById('homUnitType').value,
+                floorNumber: Number(document.getElementById('homFloor').value),
+                areaM2: Number(document.getElementById('homArea').value)
+            };
+            const res = await apiCall('POST', '/api/v1/hom/units', body);
+            if (res.status === 201) await doLoadHomUnits();
+        }
+
+        async function doLoadHomUnits() {
+            const res = await apiCall('GET', '/api/v1/hom/units?size=30');
+            const tbody = document.querySelector('#homUnitsTable tbody');
+            tbody.innerHTML = '';
+            if (res.status !== 200 || !res.data.data || !Array.isArray(res.data.data.content) || !res.data.data.content.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">Chưa có căn hộ nào (hoặc chưa đăng nhập)</td></tr>';
+                return;
+            }
+            res.data.data.content.forEach(u => {
+                const tr = document.createElement('tr');
+                const hhInfo = u.currentHouseholdCode
+                    ? `${u.currentHouseholdCode} (${u.currentHeadName || '⚠ Thiếu chủ hộ'})`
+                    : '-';
+                tr.innerHTML = `
+                    <td>${u.id}</td>
+                    <td><strong>${u.unitCode}</strong></td>
+                    <td>${u.unitType}</td>
+                    <td>${u.floorNumber}</td>
+                    <td>${u.areaM2}</td>
+                    <td><span class="tag ${u.occupied ? 'tag-active' : 'tag-locked'}">${u.occupancyStatus || ''}</span></td>
+                    <td>${hhInfo}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function doExportHomUnits() {
+            const url = getBaseUrl() + '/api/v1/hom/units/export';
+            const res = await fetch(url, {
+                headers: currentToken ? { 'Authorization': 'Bearer ' + currentToken } : {}
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ message: 'Không thể xuất Excel danh sách căn hộ' }));
+                logResponse('GET', '/api/v1/hom/units/export', res.status, err, 0);
+                return;
+            }
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'danh-sach-can-ho.xlsx';
+            a.click();
+            logResponse('GET', '/api/v1/hom/units/export', 200, { message: 'Đã tải tệp danh-sach-can-ho.xlsx thành công' }, 0);
+        }
+
+        async function doLoadHomAlerts() {
+            const days = document.getElementById('homAlertDays').value.trim();
+            const qs = days ? `?daysAhead=${encodeURIComponent(days)}` : '';
+            const res = await apiCall('GET', '/api/v1/hom/temporary-records/alerts' + qs);
+            const tbody = document.querySelector('#homAlertsTable tbody');
+            tbody.innerHTML = '';
+            if (res.status !== 200 || !Array.isArray(res.data.data) || !res.data.data.length) {
+                const msg = res.status === 403
+                    ? 'Chỉ vai trò RESIDENT_MANAGER mới được xem cảnh báo (HTTP 403)'
+                    : 'Không có bản ghi tạm trú/tạm vắng sắp hết hạn hoặc quá hạn';
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#94a3b8;">${msg}</td></tr>`;
+                return;
+            }
+            res.data.data.forEach(item => {
+                const tr = document.createElement('tr');
+                const stClass = item.expired ? 'tag-disabled' : 'tag-locked';
+                const stLabel = item.expired
+                    ? `Quá hạn ${Math.abs(item.daysRemaining)} ngày`
+                    : (item.daysRemaining === 0 ? 'Hết hạn hôm nay' : `Còn ${item.daysRemaining} ngày`);
+                tr.innerHTML = `
+                    <td><strong>${item.recordTypeLabel || item.recordType}</strong></td>
+                    <td>${item.residentName || ''}</td>
+                    <td>${item.unitCode || ''}</td>
+                    <td>${item.householdCode || ''}</td>
+                    <td>${item.expiryDate || ''}</td>
+                    <td><span class="tag ${stClass}">${stLabel}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function doSaveHomAlertConfig() {
+            const days = Number(document.getElementById('homAlertDays').value);
+            const res = await apiCall('PUT', '/api/v1/hom/temporary-records/alerts/config', { daysAhead: days });
+            if (res.status === 200) await doLoadHomAlerts();
+        }
+
+        async function doLoadHomHistory() {
+            const scope = document.getElementById('homHistScope').value;
+            const targetId = document.getElementById('homHistTargetId').value.trim();
+            if (!targetId) {
+                alert('Vui lòng nhập ID hộ gia đình hoặc nhân khẩu để tra cứu lịch sử biến động!');
+                return;
+            }
+            const res = await apiCall('GET', `/api/v1/hom/histories?${encodeURIComponent(scope)}=${encodeURIComponent(targetId)}&size=30`);
+            const tbody = document.querySelector('#homHistoryTable tbody');
+            tbody.innerHTML = '';
+            if (res.status !== 200 || !res.data.data || !Array.isArray(res.data.data.content) || !res.data.data.content.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8;">Không có lịch sử biến động phù hợp (cần RESIDENT_MANAGER)</td></tr>';
+                return;
+            }
+            res.data.data.content.forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${h.occurredOn || ''}</td>
+                    <td><span class="tag tag-active">${h.eventType}</span></td>
+                    <td>${h.residentName || ''}</td>
+                    <td>${h.householdCode || ''}</td>
+                    <td style="max-width:220px; word-break:break-word;">${h.newValue || ''}</td>
+                    <td>${h.recordedBy || ''}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function testHomLifecycleAndAlertsSprint2() {
+            if (!(await ensureActiveResidentManagerSession())) return;
+
+            // 1. Tìm hoặc tạo căn hộ B2208
+            let unitId = null;
+            const uSearch = await apiCall('GET', '/api/v1/hom/units?keyword=B2208');
+            if (uSearch.status === 200 && uSearch.data.data && uSearch.data.data.content.length) {
+                const found = uSearch.data.data.content.find(u => u.unitCode === 'B2208');
+                if (found) unitId = found.id;
+            }
+            if (!unitId) {
+                const uCreated = await apiCall('POST', '/api/v1/hom/units', {
+                    unitCode: 'B2208',
+                    unitType: 'APARTMENT',
+                    floorNumber: 22,
+                    areaM2: 76.5
+                });
+                if (uCreated.status === 201 && uCreated.data.data) unitId = uCreated.data.data.id;
+            }
+
+            // 2. Tìm hoặc tạo hộ gia đình HH-B2208 kèm chủ hộ và 1 nhân khẩu tạm trú sắp hết hạn
+            let householdId = null;
+            const hhSearch = await apiCall('GET', '/api/v1/hom/households?unitCode=B2208&status=ACTIVE');
+            if (hhSearch.status === 200 && hhSearch.data.data && hhSearch.data.data.content.length) {
+                householdId = hhSearch.data.data.content[0].id;
+            } else if (unitId) {
+                const hhCreated = await apiCall('POST', '/api/v1/hom/households', {
+                    unitId: unitId,
+                    householdCode: 'HH-B2208',
+                    startedOn: isoOffsetDays(-60),
+                    head: {
+                        fullName: 'Hoàng Minh Quân',
+                        dateOfBirth: '1990-05-15',
+                        gender: 'MALE',
+                        nationalId: '001090022801',
+                        phone: '0988220801',
+                        email: 'quan.hm@bluemoon.vn',
+                        hometown: 'Hà Nội',
+                        occupation: 'Kỹ sư'
+                    }
+                });
+                if (hhCreated.status === 201 && hhCreated.data.data) {
+                    householdId = hhCreated.data.data.id;
+                    // Thêm nhân khẩu tạm trú 33 ngày (>= 30 ngày theo BR-HOM-010), còn 5 ngày hết hạn -> xuất hiện trong UC-HOM-009
+                    await apiCall('POST', `/api/v1/hom/households/${householdId}/residents`, {
+                        fullName: 'Lê Thu Hà',
+                        dateOfBirth: '1996-08-20',
+                        gender: 'FEMALE',
+                        nationalId: '001196022802',
+                        relationshipToHead: 'Em họ',
+                        residenceType: 'TEMPORARY_RESIDENCE',
+                        phone: '0977220802',
+                        email: 'ha.lt@bluemoon.vn',
+                        joinedOn: isoOffsetDays(-28),
+                        temporaryResidence: {
+                            startDate: isoOffsetDays(-28),
+                            endDate: isoOffsetDays(5),
+                            note: 'Tạm trú công tác ngắn hạn (mẫu kiểm thử UC-HOM-009)'
+                        }
+                    });
+                }
+            }
+
+            // 3. Mở tab HOM và hiển thị đồng thời Danh sách căn hộ, Cảnh báo hết hạn & Lịch sử biến động
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.querySelectorAll('.tab-btn')[6].classList.add('active');
+            document.getElementById('tab-hom').style.display = 'block';
+
+            await doLoadHomUnits();
+            await doLoadHomAlerts();
+            if (householdId) {
+                document.getElementById('homHistScope').value = 'householdId';
+                document.getElementById('homHistTargetId').value = householdId;
+                await doLoadHomHistory();
+            }
         }
     </script>
 </body>

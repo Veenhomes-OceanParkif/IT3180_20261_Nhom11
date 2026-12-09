@@ -38,6 +38,6 @@ Các thẻ chức năng và nút thao tác trên màn hình chính được hi�
 
 | Vai trò | Khu vực hiển thị và quyền thao tác trên giao diện |
 | :--- | :--- |
-| `ADMIN` | Thẻ **Tài khoản**, thẻ **Nhật ký thao tác**, thẻ **Nhân sự**, thẻ **Chính sách phí**, thẻ **Cư dân & căn hộ** (chỉ xem/xuất) và thẻ **Tra cứu tổng hợp** (xem đủ 3 khối Cư trú, Công nợ, Phương tiện). |
-| `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** (đầy đủ thao tác thêm/sửa/ngừng sử dụng/xuất Excel) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú + Phương tiện). |
-| `ACCOUNTANT` | Thẻ **Chính sách phí** (quản lý loại khoản thu, xem chính sách), thẻ **Cư dân & căn hộ** (chỉ xem/xuất, che CCCD `****1234`) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú che CCCD + Công nợ). |
+| `ADMIN` | Thẻ **Tài khoản**, thẻ **Nhật ký thao tác**, thẻ **Nhân sự**, thẻ **Chính sách phí**, thẻ **Cư dân & căn hộ** (chỉ xem/xuất 3 tab Căn hộ, Hộ gia đình, Nhân khẩu) và thẻ **Tra cứu tổng hợp** (xem đủ 3 khối Cư trú, Công nợ, Phương tiện). |
+| `RESIDENT_MANAGER` | Thẻ **Cư dân & căn hộ** (đầy đủ 5 tab: Căn hộ & Chủ sở hữu/Thuê, Hộ gia đình & Chủ hộ, Nhân khẩu & Tạm trú/Tạm vắng, Lịch sử biến động `UC-HOM-008`, Cảnh báo hết hạn `UC-HOM-009`) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú + Phương tiện). |
+| `ACCOUNTANT` | Thẻ **Chính sách phí** (quản lý loại khoản thu, xem chính sách), thẻ **Cư dân & căn hộ** (chỉ xem/xuất 3 tab Căn hộ, Hộ gia đình, Nhân khẩu; che CCCD `****1234`) và thẻ **Tra cứu tổng hợp** (hiển thị Cư trú che CCCD + Công nợ). |
