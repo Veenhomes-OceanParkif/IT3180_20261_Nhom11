@@ -17,8 +17,8 @@ import java.nio.file.Files;
 import java.util.*;
 
 /**
- * HOM: Căn hộ, Chủ sở hữu/Thuê, Hộ gia đình, Nhân khẩu, Tạm trú/Tạm vắng, Lịch sử biến động (UC-HOM-001..008).
- * Chỉ RESIDENT_MANAGER được thao tác ghi và xem lịch sử biến động; ADMIN và ACCOUNTANT chỉ xem/xuất.
+ * HOM: Căn hộ, Chủ sở hữu/Thuê, Hộ gia đình, Nhân khẩu, Tạm trú/Tạm vắng, Lịch sử biến động & Cảnh báo hết hạn (UC-HOM-001..009).
+ * Chỉ RESIDENT_MANAGER được thao tác ghi, xem lịch sử biến động và cảnh báo hết hạn; ADMIN và ACCOUNTANT chỉ xem/xuất.
  */
 public class HomView extends TabPane {
 
@@ -54,6 +54,7 @@ public class HomView extends TabPane {
                 new Tab("Nhân khẩu", residentsPane()));
         if (historyTab != null) {
             getTabs().add(historyTab);
+            getTabs().add(new Tab("Cảnh báo hết hạn", new HomAlertsPane(session)));
         }
     }
 

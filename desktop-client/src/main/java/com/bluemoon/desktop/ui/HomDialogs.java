@@ -344,14 +344,20 @@ final class HomDialogs {
 
         TabPane tabs = new TabPane(new Tab("Tạm trú", trPane), new Tab("Tạm vắng", taPane));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        if ("TEMPORARY_ABSENCE".equals(member.path("recordType").asText(""))) {
+            tabs.getSelectionModel().select(1);
+        }
 
         VBox root = new VBox(8, header, tabs);
         root.setPadding(new Insets(12));
         reload.run();
 
+        String displayName = member.path("fullName").asText("");
+        if (displayName.isBlank()) displayName = member.path("residentName").asText("");
+
         Dialog<Void> d = new Dialog<>();
         d.setResizable(true);
-        d.setTitle("Quản lý Tạm trú / Tạm vắng – " + member.path("fullName").asText());
+        d.setTitle("Quản lý Tạm trú / Tạm vắng – " + displayName);
         d.getDialogPane().setContent(root);
         d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         d.showAndWait();
