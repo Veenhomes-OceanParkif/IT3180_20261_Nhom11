@@ -10,7 +10,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -46,6 +48,28 @@ public class ResidentController {
                 HomControllerSupport.pageable(page, size, sortBy, sortDir),
                 principal.getRole());
         return ResponseEntity.ok(ApiResponse.success(res, "Tra cứu nhân khẩu thành công"));
+    }
+
+    @GetMapping("/residents/export")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESIDENT_MANAGER', 'ACCOUNTANT')")
+    public ResponseEntity<byte[]> exportResidents(
+            @RequestParam(required = false) String fullName,
+            @RequestParam(required = false) String nationalId,
+            @RequestParam(required = false) ResidentLifecycleStatus lifecycleStatus,
+            @RequestParam(required = false) String unitCode,
+            @RequestParam(required = false) Integer floorNumber,
+            @RequestParam(required = false) ResidenceType residenceType,
+            @RequestParam(required = false) String relationshipToHead,
+            @AuthenticationPrincipal BlueMoonPrincipal principal,
+            HttpServletRequest httpRequest) {
+        byte[] bytes = residentService.exportResidentsExcel(
+                fullName, nationalId, lifecycleStatus, unitCode, floorNumber, residenceType, relationshipToHead,
+                principal.getId(), principal.getUsername(), principal.getRole(),
+                HomControllerSupport.getClientIp(httpRequest));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"residents.xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(bytes);
     }
 
     @GetMapping("/residents/{id}")

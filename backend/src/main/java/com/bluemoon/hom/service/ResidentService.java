@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -335,6 +337,81 @@ public class ResidentService {
         Resident res = residentRepository.findById(residentId)
                 .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy nhân khẩu với ID: " + residentId));
         return toDetailResponse(res, actorRole);
+    }
+
+    @Transactional
+    public byte[] exportResidentsExcel(String fullName,
+                                       String nationalId,
+                                       ResidentLifecycleStatus lifecycleStatus,
+                                       String unitCode,
+                                       Integer floorNumber,
+                                       ResidenceType residenceType,
+                                       String relationshipToHead,
+                                       Long actorId, String actorUsername, String actorRole, String clientIp) {
+        List<ResidentResponse> items = searchResidents(
+                fullName, nationalId, lifecycleStatus, unitCode, floorNumber, residenceType, relationshipToHead,
+                Pageable.unpaged(), actorRole).getContent();
+
+        DateTimeFormatter dmy = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        List<String> headers = List.of(
+                "STT", "Họ tên", "Ngày sinh", "Giới tính", "CCCD/CMND", "Số điện thoại",
+                "Quê quán", "Nghề nghiệp", "Căn hộ", "Hộ gia đình",
+                "Quan hệ với chủ hộ", "Loại cư trú", "Trạng thái");
+        List<List<String>> rows = new ArrayList<>();
+        int stt = 1;
+        for (ResidentResponse r : items) {
+            rows.add(List.of(
+                    String.valueOf(stt++),
+                    safeText(r.getFullName()),
+                    r.getDateOfBirth() != null ? r.getDateOfBirth().format(dmy) : "",
+                    genderLabel(r.getGender()),
+                    safeText(r.getNationalId()),
+                    safeText(r.getPhone()),
+                    safeText(r.getHometown()),
+                    safeText(r.getOccupation()),
+                    safeText(r.getUnitCode()),
+                    safeText(r.getHouseholdCode()),
+                    safeText(r.getRelationshipToHead()),
+                    residenceLabel(r.getResidenceType()),
+                    r.getLifecycleStatus() != null ? r.getLifecycleStatus().name() : ""
+            ));
+        }
+
+        byte[] xlsx = SimpleXlsxExporter.exportSheet("Danh sach nhan khau", headers, rows);
+
+        auditLogger.log(AuditLogRequest.builder()
+                .actorId(actorId)
+                .actorUsername(actorUsername)
+                .actorRole(actorRole)
+                .actionType(AuditActionType.HOM_EXPORTED)
+                .targetType(AuditTargetType.RESIDENT)
+                .details("Xuất danh sách " + items.size() + " nhân khẩu ra Excel")
+                .clientIp(clientIp)
+                .build());
+
+        return xlsx;
+    }
+
+    private static String safeText(String val) {
+        return val != null ? val : "";
+    }
+
+    private static String genderLabel(Gender gender) {
+        if (gender == null) return "";
+        return switch (gender) {
+            case MALE -> "Nam";
+            case FEMALE -> "Nữ";
+            case OTHER -> "Khác";
+        };
+    }
+
+    private static String residenceLabel(ResidenceType type) {
+        if (type == null) return "";
+        return switch (type) {
+            case PERMANENT_RESIDENCE -> "Thường trú";
+            case TEMPORARY_RESIDENCE -> "Tạm trú";
+            case TEMPORARY_ABSENCE -> "Tạm vắng";
+        };
     }
 
     private String handleHeadDepartureIfNeeded(Long householdId,

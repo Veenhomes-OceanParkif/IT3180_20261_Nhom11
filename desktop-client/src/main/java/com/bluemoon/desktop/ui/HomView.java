@@ -39,6 +39,9 @@ public class HomView extends TabPane {
         setTabClosingPolicy(TabClosingPolicy.UNAVAILABLE);
         getTabs().addAll(new Tab("Căn hộ", unitsPane()), new Tab("Hộ gia đình", householdsPane()),
                 new Tab("Nhân khẩu", residentsPane()));
+        if (canWrite) {
+            getTabs().add(new Tab("Cảnh báo tạm trú/vắng", new HomAlertsPane(session)));
+        }
     }
 
     private static String enumLabel(List<Option> options, String value) {
@@ -151,15 +154,19 @@ public class HomView extends TabPane {
 
     private void exportUnits(TextField keyword, TextField floor, ComboBox<Option> type, ComboBox<Option> occ,
                              CheckBox inactive) {
-        FileChooser fc = new FileChooser();
-        fc.setTitle("Lưu danh sách căn hộ");
-        fc.setInitialFileName("danh-sach-can-ho.xlsx");
-        File file = fc.showSaveDialog(getScene().getWindow());
-        if (file == null) return;
         Map<String, Object> q = unitQuery(keyword, floor, type, occ, inactive, 0);
         q.remove("page");
         q.remove("size");
-        Ui.async(() -> session.api().download("/api/v1/hom/units/export", q), bytes -> {
+        downloadXlsx("Lưu danh sách căn hộ", "danh-sach-can-ho.xlsx", "/api/v1/hom/units/export", q);
+    }
+
+    private void downloadXlsx(String title, String defaultFileName, String path, Map<String, Object> query) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle(title);
+        fc.setInitialFileName(defaultFileName);
+        File file = fc.showSaveDialog(getScene().getWindow());
+        if (file == null) return;
+        Ui.async(() -> session.api().download(path, query), bytes -> {
             try {
                 Files.write(file.toPath(), bytes);
                 Ui.info("Đã lưu file: " + file.getAbsolutePath());
@@ -416,11 +423,7 @@ public class HomView extends TabPane {
                 Ui.col("Cư trú", 90, n -> enumLabel(RESIDENCE, n.path("residenceType").asText())),
                 Ui.col("Trạng thái", 90, Ui.text("lifecycleStatus"))),
                 page -> () -> {
-                    Map<String, Object> q = new LinkedHashMap<>();
-                    q.put("fullName", name.getText().trim());
-                    q.put("nationalId", nid.getText().trim());
-                    q.put("unitCode", unit.getText().trim());
-                    q.put("lifecycleStatus", life.getValue() == null ? null : life.getValue().value());
+                    Map<String, Object> q = residentQuery(name, nid, unit, life);
                     q.put("page", page);
                     q.put("size", 20);
                     return session.api().get("/api/v1/hom/residents", q);
@@ -428,12 +431,14 @@ public class HomView extends TabPane {
         Button search = new Button("Tìm");
         search.setDefaultButton(true);
         search.setOnAction(e -> {
-            String v = nid.getText().trim();
-            if (!v.isEmpty() && !v.matches("\\d{9}|\\d{12}")) {
-                Ui.error("CCCD/CMND phải đúng 12 chữ số (CCCD) hoặc 9 chữ số (CMND)");
-                return;
+            if (validNationalIdFilter(nid)) pane.search();
+        });
+        Button exportResidents = new Button("Xuất Excel");
+        exportResidents.setOnAction(e -> {
+            if (validNationalIdFilter(nid)) {
+                downloadXlsx("Lưu danh sách nhân khẩu", "danh-sach-nhan-khau.xlsx",
+                        "/api/v1/hom/residents/export", residentQuery(name, nid, unit, life));
             }
-            pane.search();
         });
         Button edit = action("Sửa thông tin", () -> {
             JsonNode sel = pane.requireSelection();
@@ -451,9 +456,27 @@ public class HomView extends TabPane {
                 pane.reload();
             }));
         });
-        pane.setToolbar(new HBox(8, name, nid, unit, life, search, new Separator(), edit));
+        pane.setToolbar(new HBox(8, name, nid, unit, life, search, new Separator(), edit, exportResidents));
         pane.setPadding(new Insets(12));
         pane.search();
         return pane;
+    }
+
+    private static boolean validNationalIdFilter(TextField nid) {
+        String v = nid.getText().trim();
+        if (!v.isEmpty() && !v.matches("\\d{9}|\\d{12}")) {
+            Ui.error("CCCD/CMND phải đúng 12 chữ số (CCCD) hoặc 9 chữ số (CMND)");
+            return false;
+        }
+        return true;
+    }
+
+    private static Map<String, Object> residentQuery(TextField name, TextField nid, TextField unit, ComboBox<Option> life) {
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("fullName", name.getText().trim());
+        q.put("nationalId", nid.getText().trim());
+        q.put("unitCode", unit.getText().trim());
+        q.put("lifecycleStatus", life.getValue() == null ? null : life.getValue().value());
+        return q;
     }
 }

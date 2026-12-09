@@ -102,6 +102,14 @@ public class TemporaryRecordController {
         return ResponseEntity.ok(ApiResponse.success(alerts, "Lấy danh sách cảnh báo hết hạn tạm trú / tạm vắng thành công"));
     }
 
+    @GetMapping("/temporary-records/alerts/config")
+    @PreAuthorize("hasRole('RESIDENT_MANAGER')")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> getAlertConfig() {
+        return ResponseEntity.ok(ApiResponse.success(
+                Map.of("daysAhead", temporaryAlertService.getConfiguredDaysAhead()),
+                "Lấy ngưỡng ngày cảnh báo trước thành công"));
+    }
+
     @PutMapping("/temporary-records/alerts/config")
     @PreAuthorize("hasRole('RESIDENT_MANAGER')")
     public ResponseEntity<ApiResponse<Map<String, Integer>>> updateAlertConfig(

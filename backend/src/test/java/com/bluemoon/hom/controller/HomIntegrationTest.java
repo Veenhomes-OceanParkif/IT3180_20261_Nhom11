@@ -594,6 +594,16 @@ class HomIntegrationTest {
         assertThat(xlsx[0]).isEqualTo((byte) 'P');
         assertThat(xlsx[1]).isEqualTo((byte) 'K');
 
+        // RESIDENT_MANAGER xuất danh sách nhân khẩu Excel (FR-HOM-012) → 200, file .xlsx
+        MvcResult exportResidentsRes = mockMvc.perform(get("/api/v1/hom/residents/export")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        byte[] residentsXlsx = exportResidentsRes.getResponse().getContentAsByteArray();
+        assertThat(residentsXlsx.length).isGreaterThan(100);
+        assertThat(residentsXlsx[0]).isEqualTo((byte) 'P');
+        assertThat(residentsXlsx[1]).isEqualTo((byte) 'K');
+
         // HouseholdQueryService hoạt động đúng
         assertThat(householdQueryService.findAllActiveHouseholds(LocalDate.of(2026, 11, 15)))
                 .anySatisfy(h -> assertThat(h.unitCode()).isEqualTo("A1205"));
@@ -776,6 +786,11 @@ class HomIntegrationTest {
                 .andExpect(status().isCreated());
 
         // Với ngưỡng mặc định 7 ngày → xuất hiện trong danh sách cảnh báo, daysRemaining = 5
+        mockMvc.perform(get("/api/v1/hom/temporary-records/alerts/config")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.daysAhead").value(7));
+
         mockMvc.perform(get("/api/v1/hom/temporary-records/alerts")
                         .header("Authorization", "Bearer " + rmToken))
                 .andExpect(status().isOk())

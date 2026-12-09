@@ -53,6 +53,7 @@ Phạm vi: `UC-HOM-001` .. `UC-HOM-009` (`BR-HOM-001` .. `BR-HOM-013`).
 ## 5. Nhân khẩu, Tạm trú/Tạm vắng, Lịch sử & Cảnh báo (`UC-HOM-005` .. `UC-HOM-009`)
 
 - `GET /api/v1/hom/residents`: Tra cứu kết hợp theo `fullName` (gần đúng), `nationalId` (khớp chính xác 9 hoặc 12 chữ số), `lifecycleStatus`, `unitCode`, `floorNumber`, `residenceType`, `relationshipToHead`.
+- `GET /api/v1/hom/residents/export`: Xuất danh sách nhân khẩu theo bộ lọc hiện hành ra tệp `.xlsx` phục vụ Công an Phường/Tổ dân phố (`FR-HOM-012`), ghi Audit Log `HOM_EXPORTED` (CCCD tự động che với `ACCOUNTANT`).
 - `GET /api/v1/hom/residents/{id}`: Xem chi tiết nhân khẩu.
 - `POST /api/v1/hom/households/{householdId}/residents` (`RESIDENT_MANAGER`): Thêm nhân khẩu vào hộ `ACTIVE`. Số CCCD/CMND có thể để trống đối với trẻ em (`BR-HOM-007`). Nếu `residenceType` là `TEMPORARY_RESIDENCE` hoặc `TEMPORARY_ABSENCE`, bắt buộc đính kèm đối tượng `temporaryResidence` hoặc `temporaryAbsence` ngay trong cùng yêu cầu.
 - `PUT /api/v1/hom/residents/{id}` (`RESIDENT_MANAGER`): Cập nhật thông tin nhân khẩu (từ chối `400` nếu nhân khẩu ở trạng thái `DECEASED`).
@@ -62,4 +63,4 @@ Phạm vi: `UC-HOM-001` .. `UC-HOM-009` (`BR-HOM-001` .. `BR-HOM-013`).
 - `POST /api/v1/hom/memberships/{membershipId}/temporary-residences` & `PUT /api/v1/hom/temporary-residences/{id}` (`RESIDENT_MANAGER`): Ghi nhận, gia hạn hoặc kết thúc sớm (`endEarly = true`, trả loại cư trú về `PERMANENT_RESIDENCE`) đợt tạm trú. Thời hạn tạm trú bắt buộc từ 30 ngày trở lên (`BR-HOM-010`) và không chồng lấn thời gian.
 - `POST /api/v1/hom/memberships/{membershipId}/temporary-absences` & `PUT /api/v1/hom/temporary-absences/{id}` (`RESIDENT_MANAGER`): Ghi nhận, gia hạn hoặc cập nhật ngày về thực tế (`actualEndDate`, trả loại cư trú về `PERMANENT_RESIDENCE`) cho đợt tạm vắng. Thời hạn dự kiến bắt buộc trên 3 tháng kèm lý do không rỗng (`BR-HOM-011`).
 - `GET /api/v1/hom/histories`, `GET /api/v1/hom/residents/{residentId}/histories`, `GET /api/v1/hom/households/{householdId}/histories` (`RESIDENT_MANAGER`): Xem dòng thời gian biến động nhân khẩu (`UC-HOM-008`), lọc theo `fromDate`, `toDate` (`fromDate <= toDate`) và `eventType`.
-- `GET /api/v1/hom/temporary-records/alerts` & `PUT /api/v1/hom/temporary-records/alerts/config` (`RESIDENT_MANAGER`): Liệt kê các bản ghi tạm trú/tạm vắng sắp hết hạn hoặc đã quá hạn và cấu hình ngưỡng số ngày báo trước (mặc định 7 ngày — `UC-HOM-009`).
+- `GET /api/v1/hom/temporary-records/alerts`, `GET /api/v1/hom/temporary-records/alerts/config` & `PUT /api/v1/hom/temporary-records/alerts/config` (`RESIDENT_MANAGER`): Liệt kê các bản ghi tạm trú/tạm vắng sắp hết hạn hoặc đã quá hạn, xem và cấu hình ngưỡng số ngày báo trước (mặc định 7 ngày — `UC-HOM-009`).
