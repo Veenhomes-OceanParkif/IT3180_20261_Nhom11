@@ -65,4 +65,9 @@ public final class AuditActionType {
     public static final String FEE_TYPE_DEACTIVATED  = "FEE_TYPE_DEACTIVATED";
     public static final String POLICY_CREATED        = "POLICY_CREATED";
     public static final String POLICY_ENDED          = "POLICY_ENDED";
+
+    // FIN – Kỳ thu / Đợt đóng góp (UC-FIN-003)
+    public static final String COLLECTION_PERIOD_CREATED = "COLLECTION_PERIOD_CREATED";
+    public static final String COLLECTION_PERIOD_OPENED  = "COLLECTION_PERIOD_OPENED";
+    public static final String COLLECTION_PERIOD_CLOSED  = "COLLECTION_PERIOD_CLOSED";
 }
