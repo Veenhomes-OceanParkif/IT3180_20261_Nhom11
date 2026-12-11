@@ -20,4 +20,5 @@ public final class AuditTargetType {
     public static final String COLLECTION_PERIOD = "COLLECTION_PERIOD";
     public static final String HOUSEHOLD_CHARGE  = "HOUSEHOLD_CHARGE";
     public static final String PAYMENT_TRANSACTION = "PAYMENT_TRANSACTION";
+    public static final String REPORT              = "REPORT";
 }

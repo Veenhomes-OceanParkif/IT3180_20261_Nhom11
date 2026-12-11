@@ -79,4 +79,7 @@ public final class AuditActionType {
     // FIN – Thanh toán & Hủy giao dịch (UC-FIN-005, UC-FIN-006)
     public static final String PAYMENT_RECORDED          = "PAYMENT_RECORDED";
     public static final String PAYMENT_VOIDED            = "PAYMENT_VOIDED";
+
+    // REP – Báo cáo & Thống kê (UC-REP-001, BR-REP-002)
+    public static final String REP_FEE_STATISTICS_EXPORTED = "REP_FEE_STATISTICS_EXPORTED";
 }
