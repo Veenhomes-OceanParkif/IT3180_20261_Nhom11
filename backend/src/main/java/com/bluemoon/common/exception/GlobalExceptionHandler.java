@@ -75,6 +75,16 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Phương thức HTTP không được hỗ trợ cho đường dẫn này"));
     }
 
+    @ExceptionHandler({
+            org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+            jakarta.persistence.OptimisticLockException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(Exception ex) {
+        log.warn("[Exception] Xung đột cập nhật đồng thời (Optimistic Lock): {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error("Dữ liệu vừa được cập nhật bởi thao tác khác. Vui lòng tải lại số liệu mới nhất và thử lại."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
         log.error("[Exception] Lỗi hệ thống không xác định: {}", ex.getMessage(), ex);

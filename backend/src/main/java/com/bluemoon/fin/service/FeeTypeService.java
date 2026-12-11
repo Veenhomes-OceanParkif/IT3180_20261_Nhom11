@@ -8,8 +8,10 @@ import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.fin.dto.FeeTypeCreateRequest;
 import com.bluemoon.fin.dto.FeeTypeResponse;
 import com.bluemoon.fin.dto.FeeTypeUpdateRequest;
+import com.bluemoon.fin.entity.CollectionPeriodStatus;
 import com.bluemoon.fin.entity.FeeCategory;
 import com.bluemoon.fin.entity.FeeType;
+import com.bluemoon.fin.repository.CollectionPeriodRepository;
 import com.bluemoon.fin.repository.FeeTypeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ import java.util.List;
 public class FeeTypeService {
 
     private final FeeTypeRepository feeTypeRepository;
+    private final CollectionPeriodRepository collectionPeriodRepository;
     private final AuditLogger auditLogger;
 
     @Transactional(readOnly = true)
@@ -110,6 +113,10 @@ public class FeeTypeService {
         FeeType ft = findOrThrow(id);
         if (!ft.isActive()) {
             throw BlueMoonException.badRequest("Loại khoản thu đã ở trạng thái ngừng sử dụng");
+        }
+        if (collectionPeriodRepository.existsByFeeTypeIdAndStatus(id, CollectionPeriodStatus.OPEN)) {
+            throw BlueMoonException.conflict(
+                    "Không thể ngừng sử dụng loại khoản thu '" + ft.getCode() + "' vì đang có kỳ thu ở trạng thái OPEN");
         }
         ft.setActive(false);
         FeeType saved = feeTypeRepository.save(ft);

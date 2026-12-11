@@ -65,4 +65,21 @@ public final class AuditActionType {
     public static final String FEE_TYPE_DEACTIVATED  = "FEE_TYPE_DEACTIVATED";
     public static final String POLICY_CREATED        = "POLICY_CREATED";
     public static final String POLICY_ENDED          = "POLICY_ENDED";
+
+    // FIN – Kỳ thu / Đợt đóng góp (UC-FIN-003)
+    public static final String COLLECTION_PERIOD_CREATED = "COLLECTION_PERIOD_CREATED";
+    public static final String COLLECTION_PERIOD_OPENED  = "COLLECTION_PERIOD_OPENED";
+    public static final String COLLECTION_PERIOD_CLOSED  = "COLLECTION_PERIOD_CLOSED";
+
+    // FIN – Nghĩa vụ thu của hộ (UC-FIN-004)
+    public static final String CHARGES_GENERATED         = "CHARGES_GENERATED";
+    public static final String CHARGE_CANCELLED          = "CHARGE_CANCELLED";
+    public static final String CHARGE_REGENERATED        = "CHARGE_REGENERATED";
+
+    // FIN – Thanh toán & Hủy giao dịch (UC-FIN-005, UC-FIN-006)
+    public static final String PAYMENT_RECORDED          = "PAYMENT_RECORDED";
+    public static final String PAYMENT_VOIDED            = "PAYMENT_VOIDED";
+
+    // REP – Báo cáo & Thống kê (UC-REP-001, BR-REP-002)
+    public static final String REP_FEE_STATISTICS_EXPORTED = "REP_FEE_STATISTICS_EXPORTED";
 }
