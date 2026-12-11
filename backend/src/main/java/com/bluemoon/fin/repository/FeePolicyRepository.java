@@ -76,4 +76,18 @@ public interface FeePolicyRepository extends JpaRepository<FeePolicy, Long> {
     default Optional<FeePolicy> findEffectivePolicy(Long feeTypeId, ApplicableUnitType unitType, LocalDate onDate) {
         return findEffectivePolicies(feeTypeId, unitType, onDate).stream().findFirst();
     }
+
+    /**
+     * Kiểm tra có ít nhất một chính sách hiệu lực tại ngày chốt cho loại khoản thu (dù áp dụng chung hay theo loại Unit).
+     */
+    @Query("""
+        SELECT COUNT(p) > 0 FROM FeePolicy p
+        WHERE p.feeTypeId = :feeTypeId
+          AND p.effectiveFrom <= :onDate
+          AND (p.effectiveTo IS NULL OR p.effectiveTo >= :onDate)
+        """)
+    boolean existsEffectivePolicyOn(
+            @Param("feeTypeId") Long feeTypeId,
+            @Param("onDate") LocalDate onDate
+    );
 }
