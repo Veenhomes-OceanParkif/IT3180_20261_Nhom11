@@ -54,6 +54,7 @@ public class MainView extends BorderPane {
         }
         if (session.isAdmin() || session.isAccountant()) {
             tabs.getTabs().add(new Tab("Chính sách phí", new FeePolicyView(session)));
+            tabs.getTabs().add(new Tab("Thu phí & Công nợ", new FinOperationsView(session)));
         }
         tabs.getTabs().add(new Tab("Cư dân & căn hộ", new HomView(session)));
         tabs.getTabs().add(new Tab("Tra cứu tổng hợp", new UnifiedSearchView(session, selectTabByTitle)));
