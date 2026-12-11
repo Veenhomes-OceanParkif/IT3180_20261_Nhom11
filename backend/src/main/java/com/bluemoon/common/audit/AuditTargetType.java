@@ -18,4 +18,5 @@ public final class AuditTargetType {
     public static final String FEE_TYPE     = "FEE_TYPE";
     public static final String FEE_POLICY   = "FEE_POLICY";
     public static final String COLLECTION_PERIOD = "COLLECTION_PERIOD";
+    public static final String HOUSEHOLD_CHARGE  = "HOUSEHOLD_CHARGE";
 }

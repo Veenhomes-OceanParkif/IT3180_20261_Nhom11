@@ -70,4 +70,9 @@ public final class AuditActionType {
     public static final String COLLECTION_PERIOD_CREATED = "COLLECTION_PERIOD_CREATED";
     public static final String COLLECTION_PERIOD_OPENED  = "COLLECTION_PERIOD_OPENED";
     public static final String COLLECTION_PERIOD_CLOSED  = "COLLECTION_PERIOD_CLOSED";
+
+    // FIN – Nghĩa vụ thu của hộ (UC-FIN-004)
+    public static final String CHARGES_GENERATED         = "CHARGES_GENERATED";
+    public static final String CHARGE_CANCELLED          = "CHARGE_CANCELLED";
+    public static final String CHARGE_REGENERATED        = "CHARGE_REGENERATED";
 }
