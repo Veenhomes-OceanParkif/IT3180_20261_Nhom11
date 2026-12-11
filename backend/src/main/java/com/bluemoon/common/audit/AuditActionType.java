@@ -75,4 +75,8 @@ public final class AuditActionType {
     public static final String CHARGES_GENERATED         = "CHARGES_GENERATED";
     public static final String CHARGE_CANCELLED          = "CHARGE_CANCELLED";
     public static final String CHARGE_REGENERATED        = "CHARGE_REGENERATED";
+
+    // FIN – Thanh toán & Hủy giao dịch (UC-FIN-005, UC-FIN-006)
+    public static final String PAYMENT_RECORDED          = "PAYMENT_RECORDED";
+    public static final String PAYMENT_VOIDED            = "PAYMENT_VOIDED";
 }
