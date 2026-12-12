@@ -129,6 +129,9 @@ Trong lần đăng nhập đầu tiên, `MustChangePasswordFilter` chặn mọi 
 - Đặc tả API Loại khoản thu & Chính sách tính phí (FIN): [docs/api-specs/fin-policy-api.md](docs/api-specs/fin-policy-api.md)
 - Đặc tả API Tra cứu tổng hợp đa phân hệ (REP): [docs/api-specs/rep-unified-search-api.md](docs/api-specs/rep-unified-search-api.md)
 - Đặc tả API Báo cáo tổng hợp nhân khẩu & biến động tháng (REP/HOM): [docs/api-specs/rep-resident-report-api.md](docs/api-specs/rep-resident-report-api.md)
+- Thiết kế kỹ thuật phân hệ Căn hộ & Cư dân (HOM): [docs/architecture/hom-design.md](docs/architecture/hom-design.md)
+- Thiết kế kỹ thuật phân hệ Báo cáo nhân khẩu tháng (REP-003 & REP-004): [docs/architecture/rep-resident-report-design.md](docs/architecture/rep-resident-report-design.md)
+- Hướng dẫn vận hành & đào tạo chuyển giao Ban Quản Trị (WBS 4.3.2): [docs/user-guides/BQT_Operations_Training_Guide.md](docs/user-guides/BQT_Operations_Training_Guide.md)
 
 ---
 
