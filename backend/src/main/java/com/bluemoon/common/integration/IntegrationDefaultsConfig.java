@@ -25,4 +25,10 @@ public class IntegrationDefaultsConfig {
     public ParkingSummaryQueryProvider defaultParkingSummaryQueryProvider() {
         return new DefaultParkingSummaryQueryProvider();
     }
+
+    @Bean
+    @ConditionalOnMissingBean(ResidentReportQueryProvider.class)
+    public ResidentReportQueryProvider defaultResidentReportQueryProvider() {
+        return new DefaultResidentReportQueryProvider();
+    }
 }

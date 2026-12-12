@@ -9,8 +9,12 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,10 +94,13 @@ final class HomHistoryPane extends BorderPane {
             if (sel != null) showDetail(sel);
         });
 
+        Button exportMonthly = new Button("Xuất biến động tháng (.xlsx)");
+        exportMonthly.setOnAction(e -> exportMonthlyChanges(session));
+
         Label hint = new Label("Nhập ID hộ gia đình hoặc nhân khẩu (hoặc bấm 'Lịch sử biến động' từ tab Hộ gia đình / Nhân khẩu) để tra cứu.");
         hint.setStyle("-fx-text-fill: #64748b; -fx-font-size: 11px;");
 
-        HBox bar = new HBox(8, scope, targetId, fromDate, toDate, eventType, search, new Separator(), detail);
+        HBox bar = new HBox(8, scope, targetId, fromDate, toDate, eventType, search, new Separator(), detail, exportMonthly);
         pane.setToolbar(new VBox(6, bar, hint));
         pane.setPadding(new Insets(12));
         setCenter(pane);
@@ -199,6 +206,39 @@ final class HomHistoryPane extends BorderPane {
         ta.setPrefColumnCount(42);
         g.add(l, 0, row);
         g.add(ta, 1, row);
+    }
+
+    private void exportMonthlyChanges(Session session) {
+        LocalDate anchor = fromDate.getValue() != null
+                ? fromDate.getValue()
+                : (toDate.getValue() != null ? toDate.getValue() : LocalDate.now());
+        YearMonth rawYm = YearMonth.from(anchor);
+        YearMonth ym = rawYm.isAfter(YearMonth.now()) ? YearMonth.now() : rawYm;
+        String period = ym.toString();
+        String periodDisplay = String.format("%02d/%04d", ym.getMonthValue(), ym.getYear());
+
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Xuất danh sách biến động nhân khẩu theo tháng (UC-HOM-008 LC2 / UC-REP-003)");
+        fc.setInitialFileName("bien-dong-nhan-khau-" + period + ".xlsx");
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Tệp Excel (*.xlsx)", "*.xlsx"));
+        File target = fc.showSaveDialog(getScene().getWindow());
+        if (target == null) return;
+
+        Map<String, Object> q = Map.of(
+                "period", period,
+                "reportType", "CHANGES_ONLY",
+                "template", "AUTHORITY",
+                "format", "XLSX"
+        );
+        Ui.async(() -> session.api().download("/api/v1/rep/resident-reports/export", q), bytes -> {
+            try {
+                Files.write(target.toPath(), bytes);
+                Ui.info("Đã xuất báo cáo biến động tháng " + periodDisplay
+                        + " tới:\n" + target.getAbsolutePath());
+            } catch (Exception ex) {
+                Ui.error("Không ghi được tệp Excel: " + ex.getMessage());
+            }
+        });
     }
 
     private static String eventLabel(String code) {

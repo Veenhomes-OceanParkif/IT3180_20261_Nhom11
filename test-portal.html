@@ -190,6 +190,14 @@
                         </div>
                         <span class="tag tag-active">UC-HOM-008/009</span>
                     </div>
+
+                    <div class="quick-btn" onclick="testResidentMonthlyReportSprint3()">
+                        <div>
+                            <strong>10. Báo cáo tổng hợp nhân khẩu &amp; biến động tháng (Sprint 3 – WBS 3.5.2)</strong>
+                            <span>Tổng hợp hộ, giới tính, nhóm tuổi (LC1), tạm trú &amp; biến động tháng + Xuất Excel/PDF</span>
+                        </div>
+                        <span class="tag tag-active">UC-REP-003/004</span>
+                    </div>
                 </div>
             </div>
 
@@ -490,9 +498,9 @@
                     </div>
                 </div>
 
-                <!-- TAB 6: UNIFIED SEARCH (UC-REP-002) -->
+                <!-- TAB 6: UNIFIED SEARCH & RESIDENT REPORT (UC-REP-002..004) -->
                 <div id="tab-rep" class="tab-content" style="display:none;">
-                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">Tra cứu tổng hợp nhiều phân hệ (UC-REP-002 – HOM + FIN + PRK)</h3>
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">1. Tra cứu tổng hợp nhiều phân hệ (UC-REP-002 – HOM + FIN + PRK)</h3>
                     <div class="form-group">
                         <label>Mã căn hộ (vd: A1205) hoặc Số CCCD/CMND (9 hoặc 12 chữ số)</label>
                         <input type="text" id="repQuery" placeholder="Nhập A1205 hoặc 001088001234...">
@@ -501,6 +509,48 @@
                         <button class="btn btn-primary" onclick="doUnifiedSearch()">Tra cứu (GET /rep/unified-search)</button>
                     </div>
                     <div id="repSummaryBox" style="margin-top: 12px; font-size: 0.84rem;"></div>
+
+                    <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--border);">
+
+                    <h3 style="font-size:0.88rem; margin-bottom: 8px;">2. Báo cáo tổng hợp nhân khẩu &amp; biến động tháng (UC-REP-003, UC-REP-004 – ADMIN / RESIDENT_MANAGER)</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Kỳ báo cáo (MM/YYYY hoặc YYYY-MM) *</label>
+                            <input type="text" id="repPeriod" placeholder="vd: 12/2026">
+                        </div>
+                        <div class="form-group">
+                            <label>Loại báo cáo</label>
+                            <select id="repReportType">
+                                <option value="FULL_SUMMARY">FULL_SUMMARY (Tổng hợp nhân khẩu &amp; biến động)</option>
+                                <option value="DEMOGRAPHICS_ONLY">DEMOGRAPHICS_ONLY (Nhân khẩu &amp; cơ cấu tuổi)</option>
+                                <option value="CHANGES_ONLY">CHANGES_ONLY (Biến động trong tháng)</option>
+                                <option value="TEMPORARY_RESIDENCY">TEMPORARY_RESIDENCY (Tạm trú / Tạm vắng)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Biểu mẫu xuất (UC-REP-004)</label>
+                            <select id="repTemplate">
+                                <option value="GENERAL">GENERAL (Mẫu chung BQT – che CCCD)</option>
+                                <option value="AUTHORITY">AUTHORITY (Biểu mẫu cơ quan chức năng)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Ngưỡng tuổi (Trẻ em &le; / LĐ từ – đến)</label>
+                            <div style="display:flex; gap:6px;">
+                                <input type="number" id="repChildMax" value="15" min="0" title="Trẻ em tối đa">
+                                <input type="number" id="repWorkMin" value="16" min="0" title="Lao động tối thiểu">
+                                <input type="number" id="repWorkMax" value="60" min="1" title="Lao động tối đa">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="doLoadResidentMonthlyReport()">Tổng hợp báo cáo (GET /rep/resident-reports)</button>
+                        <button class="btn btn-success" onclick="doExportResidentMonthlyReport('XLSX')">Xuất Excel (.xlsx)</button>
+                        <button class="btn btn-warning" onclick="doExportResidentMonthlyReport('PDF')">Xuất PDF (.pdf)</button>
+                    </div>
+                    <div id="repResidentReportBox" style="margin-top: 12px; font-size: 0.84rem;"></div>
                 </div>
 
                 <!-- TAB 7: HOM (UC-HOM-001..009) -->
@@ -659,6 +709,11 @@
         window.addEventListener('DOMContentLoaded', () => {
             renderSession();
             checkServerHealth();
+            const now = new Date();
+            const pEl = document.getElementById('repPeriod');
+            if (pEl && !pEl.value) {
+                pEl.value = String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear();
+            }
         });
 
         async function checkServerHealth() {
@@ -1466,6 +1521,85 @@
                 document.getElementById('homHistTargetId').value = householdId;
                 await doLoadHomHistory();
             }
+        }
+
+        // --- SPRINT 3 REP/HOM: BÁO CÁO TỔNG HỢP NHÂN KHẨU & BIẾN ĐỘNG THÁNG (UC-REP-003, UC-REP-004) ---
+
+        function buildResidentReportParams() {
+            const now = new Date();
+            const defaultPeriod = String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear();
+            const periodEl = document.getElementById('repPeriod');
+            if (periodEl && !periodEl.value.trim()) periodEl.value = defaultPeriod;
+            const period = periodEl ? periodEl.value.trim() : defaultPeriod;
+            const reportType = document.getElementById('repReportType').value;
+            const childMax = document.getElementById('repChildMax').value;
+            const workMin = document.getElementById('repWorkMin').value;
+            const workMax = document.getElementById('repWorkMax').value;
+            return `period=${encodeURIComponent(period)}&reportType=${encodeURIComponent(reportType)}`
+                + `&childMaxAge=${encodeURIComponent(childMax)}&workingMinAge=${encodeURIComponent(workMin)}&workingMaxAge=${encodeURIComponent(workMax)}`;
+        }
+
+        async function doLoadResidentMonthlyReport() {
+            const qs = buildResidentReportParams();
+            const res = await apiCall('GET', '/api/v1/rep/resident-reports?' + qs);
+            const box = document.getElementById('repResidentReportBox');
+            if (res.status !== 200 || !res.data.data) {
+                box.innerHTML = `<div style="color:#b91c1c; font-weight:600;">${(res.data && res.data.message) || 'Không thể tải báo cáo (yêu cầu quyền ADMIN hoặc RESIDENT_MANAGER)'}</div>`;
+                return;
+            }
+            const d = res.data.data;
+            const cs = d.changeSummary || {};
+            const th = d.ageThresholds || {};
+            let html = `<div class="token-card">
+                <div><strong>Kỳ ${d.periodDisplay} (${d.reportTypeLabel})</strong></div>
+                <div><strong>1. Căn hộ &amp; Hộ gia đình:</strong> ${d.totalActiveHouseholds} hộ đang ở (+${d.newHouseholdsInMonth} mới / -${d.endedHouseholdsInMonth} kết thúc) | Căn hộ ở/trống/tổng: ${d.occupiedUnits}/${d.vacantUnits}/${d.totalActiveUnits}</div>
+                <div><strong>2. Nhân khẩu &amp; Giới tính:</strong> ${d.totalResidents} người (Nam: ${d.maleCount} | Nữ: ${d.femaleCount} | Khác: ${d.otherGenderCount})</div>
+                <div><strong>3. Cơ cấu độ tuổi (LC1: &le;${th.childMaxAge} / ${th.workingMinAge}–${th.workingMaxAge} / &gt;${th.workingMaxAge}):</strong> Trẻ em: ${d.childrenCount} | Lao động: ${d.workingAgeCount} | Cao tuổi: ${d.seniorCount}</div>
+                <div><strong>4. Phân loại cư trú:</strong> Thường trú: ${d.permanentResidenceCount} | Tạm trú: ${d.temporaryResidenceCount} | Tạm vắng: ${d.temporaryAbsenceCount}</div>
+                <div><strong>5. Biến động trong tháng (${cs.totalEvents || 0} sự kiện):</strong> ${cs.summaryText || '0 biến động'}</div>`;
+            if (d.notice) {
+                html += `<div style="color:#b45309; margin-top:4px;"><em>${d.notice}</em></div>`;
+            }
+            html += `</div>`;
+            box.innerHTML = html;
+        }
+
+        async function doExportResidentMonthlyReport(format) {
+            const tpl = document.getElementById('repTemplate').value;
+            const qs = buildResidentReportParams() + `&template=${encodeURIComponent(tpl)}&format=${encodeURIComponent(format)}`;
+            const endpoint = '/api/v1/rep/resident-reports/export?' + qs;
+            const res = await fetch(getBaseUrl() + endpoint, {
+                headers: currentToken ? { 'Authorization': 'Bearer ' + currentToken } : {}
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ message: 'Không thể xuất báo cáo nhân khẩu' }));
+                logResponse('GET', endpoint, res.status, err, 0);
+                return;
+            }
+            const blob = await res.blob();
+            const ext = format === 'PDF' ? 'pdf' : 'xlsx';
+            const periodSafe = (document.getElementById('repPeriod').value || 'report').trim().replace('/', '-');
+            const filename = `bao-cao-nhan-khau-${periodSafe}-${tpl.toLowerCase()}.${ext}`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            logResponse('GET', endpoint, 200, {
+                message: 'Đã xuất tệp ' + filename + ' và ghi Audit REP_RESIDENT_REPORT_EXPORTED',
+                appliedTemplate: res.headers.get('X-Report-Template-Applied')
+            }, 0);
+        }
+
+        async function testResidentMonthlyReportSprint3() {
+            await testHomLifecycleAndAlertsSprint2();
+            const now = new Date();
+            document.getElementById('repPeriod').value = String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear();
+            document.getElementById('repReportType').value = 'FULL_SUMMARY';
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.querySelectorAll('.tab-btn')[5].classList.add('active');
+            document.getElementById('tab-rep').style.display = 'block';
+            await doLoadResidentMonthlyReport();
         }
     </script>
 </body>

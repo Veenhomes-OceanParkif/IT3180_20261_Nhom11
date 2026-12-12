@@ -130,11 +130,13 @@ backend/
 | `POST` | `/api/v1/fin/fee-policies` | `ADMIN` | Tạo phiên bản chính sách tính phí mới (kiểm tra chống chồng lấn) |
 | `PATCH` | `/api/v1/fin/fee-policies/{id}/end` | `ADMIN` | Kết thúc hiệu lực một chính sách tính phí |
 
-### 6. Tra cứu tổng hợp đa phân hệ (`UC-REP-002`)
+### 6. Tra cứu tổng hợp & Báo cáo thống kê (`UC-REP-001` .. `UC-REP-004`)
 
 | Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/rep/unified-search?query=...` | `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` | Tra cứu nhanh theo mã căn hộ hoặc CCCD/CMND (lọc khối Cư trú/Công nợ/Phương tiện theo vai trò) |
+| `GET` | `/api/v1/rep/resident-reports?period=...` | `ADMIN`, `RESIDENT_MANAGER` | Báo cáo tổng hợp hộ, nhân khẩu, giới tính, nhóm tuổi (`LC1`), tạm trú/tạm vắng và biến động trong tháng (`UC-REP-003`) |
+| `GET` | `/api/v1/rep/resident-reports/export` | `ADMIN`, `RESIDENT_MANAGER` | Xuất báo cáo nhân khẩu & biến động ra Excel (`.xlsx`) hoặc PDF (`.pdf`) theo biểu mẫu `GENERAL` / `AUTHORITY` kèm ghi Audit Log (`UC-REP-004`) |
 
 ---
 

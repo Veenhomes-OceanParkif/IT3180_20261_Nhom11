@@ -22,6 +22,16 @@ public class ReportTemplateRegistry {
         templates.put(ReportTemplate.GENERAL_CODE, ReportTemplate.general());
         templates.put("FEE_DEBT", new ReportTemplate("FEE_DEBT", "Danh sách hộ còn nợ", "FEE_STATISTICS",
                 "Danh sách hộ còn nợ", List.of("unitCode", "householdCode", "remainingDebt", "status"), false));
+        templates.put("RESIDENT_AUTHORITY", new ReportTemplate("RESIDENT_AUTHORITY",
+                "Biểu mẫu cơ quan chức năng (đầy đủ CCCD)", ResidentMonthlyReportProvider.TYPE,
+                "Danh sách nhân khẩu phục vụ cơ quan chức năng",
+                List.of("unitCode", "householdCode", "fullName", "dateOfBirth", "genderLabel",
+                        "nationalId", "relationshipToHead", "residenceTypeLabel"), true));
+        templates.put("RESIDENT_CHANGES_AUTHORITY", new ReportTemplate("RESIDENT_CHANGES_AUTHORITY",
+                "Biểu mẫu biến động cư trú cơ quan chức năng", ResidentChangesReportProvider.TYPE,
+                "Danh sách biến động nhân khẩu trong tháng",
+                List.of("occurredOn", "eventTypeLabel", "residentName", "nationalId",
+                        "unitCode", "householdCode", "recordedBy"), true));
         if (properties != null && properties.getTemplates() != null) {
             properties.getTemplates().forEach((code, c) -> templates.put(code, new ReportTemplate(
                     code, c.getName() != null ? c.getName() : code,

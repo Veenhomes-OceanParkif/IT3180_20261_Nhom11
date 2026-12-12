@@ -30,4 +30,12 @@ public interface ResidentHistoryRepository extends JpaRepository<ResidentHistory
                                  @Param("toDate") LocalDate toDate,
                                  @Param("eventType") String eventType,
                                  Pageable pageable);
+
+    @Query("""
+            select h from ResidentHistory h
+            where h.occurredOn >= :fromDate and h.occurredOn <= :toDate
+            order by h.occurredOn asc, h.id asc
+            """)
+    List<ResidentHistory> findAllInPeriod(@Param("fromDate") LocalDate fromDate,
+                                          @Param("toDate") LocalDate toDate);
 }

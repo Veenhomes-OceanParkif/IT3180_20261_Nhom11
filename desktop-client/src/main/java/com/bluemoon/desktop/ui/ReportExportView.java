@@ -12,6 +12,7 @@ import javafx.stage.FileChooser;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +30,10 @@ public class ReportExportView extends BorderPane {
     private final ComboBox<Option> formatBox = new ComboBox<>();
     private final ComboBox<Option> periodBox = new ComboBox<>();
     private final ComboBox<Option> statusBox = new ComboBox<>();
+    private final TextField monthPeriodField = new TextField();
     private final Label periodLabel = new Label("Kỳ thu:");
     private final Label statusLabel = new Label("Trạng thái:");
+    private final Label monthPeriodLabel = new Label("Kỳ tháng:");
     private final Label emptyHint = new Label();
     private final Map<String, JsonNode> catalog = new LinkedHashMap<>();
 
@@ -47,6 +50,11 @@ public class ReportExportView extends BorderPane {
         statusBox.getSelectionModel().selectFirst();
         periodBox.getItems().add(new Option(null, "Tất cả kỳ thu"));
         periodBox.getSelectionModel().selectFirst();
+
+        LocalDate today = LocalDate.now();
+        monthPeriodField.setText(String.format("%02d/%04d", today.getMonthValue(), today.getYear()));
+        monthPeriodField.setPromptText("MM/YYYY hoặc YYYY-MM");
+        monthPeriodField.setPrefWidth(160);
 
         reportBox.setOnAction(e -> onReportChanged());
 
@@ -65,6 +73,7 @@ public class ReportExportView extends BorderPane {
                 row(new Label("Định dạng:"), formatBox),
                 row(periodLabel, periodBox),
                 row(statusLabel, statusBox),
+                row(monthPeriodLabel, monthPeriodField),
                 export, emptyHint);
         box.setPadding(new Insets(16));
         setCenter(box);
@@ -116,10 +125,11 @@ public class ReportExportView extends BorderPane {
         }
         templateBox.getSelectionModel().selectFirst();
 
-        boolean hasPeriod = false, hasStatus = false;
+        boolean hasPeriod = false, hasStatus = false, hasMonthPeriod = false;
         for (JsonNode k : entry.path("paramKeys")) {
             if ("collectionPeriodId".equals(k.asText())) hasPeriod = true;
             if ("status".equals(k.asText())) hasStatus = true;
+            if ("period".equals(k.asText())) hasMonthPeriod = true;
         }
         periodLabel.setVisible(hasPeriod);
         periodLabel.setManaged(hasPeriod);
@@ -127,6 +137,8 @@ public class ReportExportView extends BorderPane {
         periodBox.getParent().setManaged(hasPeriod);
         statusBox.getParent().setVisible(hasStatus);
         statusBox.getParent().setManaged(hasStatus);
+        monthPeriodField.getParent().setVisible(hasMonthPeriod);
+        monthPeriodField.getParent().setManaged(hasMonthPeriod);
     }
 
     private void doExport() {
@@ -153,6 +165,9 @@ public class ReportExportView extends BorderPane {
         }
         if (statusBox.getParent().isVisible() && statusBox.getValue() != null && statusBox.getValue().value() != null) {
             q.put("status", statusBox.getValue().value());
+        }
+        if (monthPeriodField.getParent().isVisible() && !monthPeriodField.getText().isBlank()) {
+            q.put("period", monthPeriodField.getText().trim());
         }
         Ui.async(() -> session.api().download("/api/v1/rep/exports", q), bytes -> {
             try {

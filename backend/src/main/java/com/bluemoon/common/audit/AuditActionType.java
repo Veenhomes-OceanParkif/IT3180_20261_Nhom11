@@ -81,7 +81,8 @@ public final class AuditActionType {
     public static final String PAYMENT_RECORDED          = "PAYMENT_RECORDED";
     public static final String PAYMENT_VOIDED            = "PAYMENT_VOIDED";
 
-    // REP – Báo cáo & Thống kê (UC-REP-001, BR-REP-002)
-    public static final String REP_FEE_STATISTICS_EXPORTED = "REP_FEE_STATISTICS_EXPORTED";
-    public static final String REP_REPORT_EXPORTED         = "REP_REPORT_EXPORTED"; // UC-REP-004
+    // REP – Báo cáo & Thống kê (UC-REP-001, UC-REP-003, UC-REP-004, BR-REP-002)
+    public static final String REP_FEE_STATISTICS_EXPORTED  = "REP_FEE_STATISTICS_EXPORTED";
+    public static final String REP_RESIDENT_REPORT_EXPORTED = "REP_RESIDENT_REPORT_EXPORTED";
+    public static final String REP_REPORT_EXPORTED          = "REP_REPORT_EXPORTED"; // UC-REP-004
 }
