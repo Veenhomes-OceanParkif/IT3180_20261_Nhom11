@@ -22,6 +22,7 @@ import java.util.*;
  * - Tab 2: Nghĩa vụ thu & Công nợ (tra cứu, ghi nhận thanh toán, hủy/sinh lại, xem lịch sử giao dịch)
  * - Tab 3: Lịch sử giao dịch thanh toán (tra cứu & hủy giao dịch VOIDED có lý do)
  * - Tab 4: Bảng kê & Thông báo thu phí (UC-FIN-008: xem trước, xuất PDF/Excel để in)
+ * - Tab 5: Thống kê thu phí cơ bản (UC-REP-001: đã thu / chưa thu / còn thiếu, tổng quyên góp, xuất CSV)
  */
 public class FinOperationsView extends TabPane {
 
@@ -60,7 +61,8 @@ public class FinOperationsView extends TabPane {
                 new Tab("Kỳ thu & Sinh nghĩa vụ", periodsPane()),
                 new Tab("Công nợ & Thanh toán", chargesPane()),
                 new Tab("Lịch sử giao dịch", paymentsPane()),
-                new Tab("Bảng kê & Thông báo", statementPane())
+                new Tab("Bảng kê & Thông báo", statementPane()),
+                new Tab("Thống kê thu phí", statisticsPane())
         );
     }
 
@@ -473,6 +475,96 @@ public class FinOperationsView extends TabPane {
         HBox toolbar = new HBox(8, periodBox, preview, new Separator(), modeBox, formatBox, export);
         Label hint = new Label("Chọn các dòng (Ctrl/Shift + click) để chỉ xuất một số hộ; không chọn dòng nào sẽ xuất toàn bộ hộ trong kỳ.");
         VBox box = new VBox(8, toolbar, hint, table, summary, skipped);
+        VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
+        box.setPadding(new Insets(12));
+        return box;
+    }
+
+    // ========================================================= Tab 5: Thống kê thu phí cơ bản (UC-REP-001)
+    private Node statisticsPane() {
+        ComboBox<Option> periodBox = new ComboBox<>();
+        periodBox.getItems().add(new Option(null, "Tất cả kỳ thu"));
+        periodBox.getSelectionModel().selectFirst();
+        periodBox.setPrefWidth(280);
+
+        ComboBox<Option> statusBox = new ComboBox<>();
+        statusBox.getItems().addAll(new Option(null, "Mọi trạng thái"), new Option("PAID", "Đã đóng"),
+                new Option("PARTIAL", "Còn thiếu"), new Option("UNPAID", "Chưa đóng"));
+        statusBox.getSelectionModel().selectFirst();
+
+        Ui.async(() -> session.api().get("/api/v1/fin/collection-periods", Map.of("page", 0, "size", 100)), page -> {
+            for (JsonNode p : Ui.list(page.path("content"))) {
+                periodBox.getItems().add(new Option(p.path("id").asLong(),
+                        p.path("code").asText() + " - " + p.path("name").asText()));
+            }
+        });
+
+        Label totals = new Label("Chọn kỳ thu rồi bấm \"Thống kê\"");
+        Label households = new Label();
+        Label donation = new Label();
+
+        TableView<JsonNode> table = new TableView<>();
+        table.getColumns().addAll(List.of(
+                Ui.col("Kỳ thu", 100, Ui.text("collectionPeriodCode")),
+                Ui.col("Khoản thu", 160, Ui.text("feeTypeName")),
+                Ui.col("Căn hộ", 80, Ui.text("unitCode")),
+                Ui.col("Mã hộ", 120, Ui.text("householdCode")),
+                Ui.col("Phải thu", 100, Ui.text("amountDue")),
+                Ui.col("Đã thu", 100, Ui.text("amountPaid")),
+                Ui.col("Còn nợ", 100, Ui.text("remainingDebt")),
+                Ui.col("Vượt", 80, Ui.text("overpaidAmount")),
+                Ui.col("Trạng thái", 90, Ui.text("status"))
+        ));
+
+        java.util.function.Supplier<Map<String, Object>> query = () -> {
+            Map<String, Object> q = new LinkedHashMap<>();
+            if (periodBox.getValue() != null && periodBox.getValue().value() != null) {
+                q.put("collectionPeriodId", periodBox.getValue().value());
+            }
+            if (statusBox.getValue() != null && statusBox.getValue().value() != null) {
+                q.put("status", statusBox.getValue().value());
+            }
+            return q;
+        };
+
+        Button run = new Button("Thống kê");
+        run.setDefaultButton(true);
+        run.setOnAction(e -> {
+            Map<String, Object> q = query.get();
+            Ui.async(() -> session.api().get("/api/v1/rep/fee-statistics", q), st -> {
+                totals.setText(String.format("Tổng phải thu: %s | Đã thu: %s | Còn nợ: %s VNĐ | Tỷ lệ thu: %s%%",
+                        st.path("totalAmountDue").asText("0"), st.path("totalAmountPaid").asText("0"),
+                        st.path("totalRemainingDebt").asText("0"), st.path("collectionRatePercent").asText("0")));
+                households.setText(String.format("Số hộ: %d | Đã đóng: %d | Còn thiếu: %d | Chưa đóng: %d",
+                        st.path("totalHouseholds").asInt(), st.path("paidHouseholds").asInt(),
+                        st.path("partialHouseholds").asInt(), st.path("unpaidHouseholds").asInt()));
+                donation.setText("Tổng quyên góp tự nguyện đã thu: " + st.path("donationTotalCollected").asText("0") + " VNĐ"
+                        + (st.path("notice").isNull() || st.path("notice").asText("").isBlank()
+                        ? "" : "  (" + st.path("notice").asText() + ")"));
+                table.getItems().setAll(Ui.list(st.path("households")));
+            });
+        });
+
+        Button export = new Button("Xuất CSV");
+        export.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Lưu thống kê thu phí");
+            fc.setInitialFileName("thong-ke-thu-phi.csv");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV (*.csv)", "*.csv"));
+            File file = fc.showSaveDialog(getScene().getWindow());
+            if (file == null) return;
+            Map<String, Object> q = query.get();
+            Ui.async(() -> session.api().download("/api/v1/rep/fee-statistics/export", q), bytes -> {
+                try {
+                    Files.write(file.toPath(), bytes);
+                    Ui.info("Đã xuất tệp: " + file.getAbsolutePath());
+                } catch (Exception ex) {
+                    Ui.error("Không ghi được tệp: " + ex.getMessage());
+                }
+            });
+        });
+
+        VBox box = new VBox(8, new HBox(8, periodBox, statusBox, run, export), totals, households, donation, table);
         VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
         box.setPadding(new Insets(12));
         return box;
