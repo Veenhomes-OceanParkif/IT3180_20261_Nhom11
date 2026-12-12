@@ -57,6 +57,9 @@ public class MainView extends BorderPane {
             tabs.getTabs().add(new Tab("Thu phí & Công nợ", new FinOperationsView(session)));
         }
         tabs.getTabs().add(new Tab("Cư dân & căn hộ", new HomView(session)));
+        if (session.isAdmin() || session.canWriteHom()) {
+            tabs.getTabs().add(new Tab("Báo cáo cư dân", new ResidentReportView(session)));
+        }
         tabs.getTabs().add(new Tab("Tra cứu tổng hợp", new UnifiedSearchView(session, selectTabByTitle)));
         tabs.getTabs().add(new Tab("Xuất báo cáo", new ReportExportView(session)));
         setCenter(tabs);
