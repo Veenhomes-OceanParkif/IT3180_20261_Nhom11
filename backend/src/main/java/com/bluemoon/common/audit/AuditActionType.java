@@ -83,4 +83,5 @@ public final class AuditActionType {
 
     // REP – Báo cáo & Thống kê (UC-REP-001, BR-REP-002)
     public static final String REP_FEE_STATISTICS_EXPORTED = "REP_FEE_STATISTICS_EXPORTED";
+    public static final String REP_REPORT_EXPORTED         = "REP_REPORT_EXPORTED"; // UC-REP-004
 }
