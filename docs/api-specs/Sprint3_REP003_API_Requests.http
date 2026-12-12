@@ -1,0 +1,80 @@
+### ====================================================================
+### BlueMoon – Sprint 3 REP-003 & REP-004 API Requests
+### Phạm vi:
+###   - UC-REP-003: Báo cáo tổng hợp nhân khẩu & biến động tháng (JSON, Excel, PDF)
+###   - UC-REP-004: Xuất báo cáo theo mẫu cấu hình (RESIDENT_MONTHLY, RESIDENT_CHANGES)
+### Điều kiện tiên quyết:
+###   1. Chạy Backend tại http://localhost:8080
+###   2. Đăng nhập bằng tài khoản ADMIN hoặc RESIDENT_MANAGER (đã đổi mật khẩu lần đầu)
+### ====================================================================
+
+@baseUrl = http://localhost:8080
+@token = <PASTE_JWT_TOKEN_HERE>
+@month = 2026-10
+
+### 1. Đăng nhập lấy JWT (RESIDENT_MANAGER hoặc ADMIN)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "quanly1",
+  "password": "Default@123"
+}
+
+### 2. Xem báo cáo tổng hợp nhân khẩu & biến động tháng (UC-REP-003 - JSON)
+GET {{baseUrl}}/api/v1/rep/residents/monthly?month={{month}}
+Authorization: Bearer {{token}}
+
+### 3. Xuất báo cáo nhân khẩu & biến động tháng ra Excel (.xlsx)
+GET {{baseUrl}}/api/v1/rep/residents/monthly/export?month={{month}}&format=EXCEL
+Authorization: Bearer {{token}}
+
+### 4. Xuất báo cáo nhân khẩu & biến động tháng ra PDF (.pdf - Unicode tiếng Việt)
+GET {{baseUrl}}/api/v1/rep/residents/monthly/export?month={{month}}&format=PDF
+Authorization: Bearer {{token}}
+
+### 5. Liệt kê danh mục loại báo cáo & mẫu biểu khả dụng theo vai trò (UC-REP-004)
+GET {{baseUrl}}/api/v1/rep/export/templates
+Authorization: Bearer {{token}}
+
+### 6. Xuất mẫu RESIDENT_MONTHLY - mẫu GENERAL (tự động ẩn cột nhạy cảm) - Excel
+POST {{baseUrl}}/api/v1/rep/export
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reportType": "RESIDENT_MONTHLY",
+  "templateId": "GENERAL",
+  "format": "EXCEL",
+  "params": {
+    "month": "{{month}}"
+  }
+}
+
+### 7. Xuất mẫu RESIDENT_MONTHLY - mẫu RESIDENT_AUTHORITY (đầy đủ CCCD/SĐT nộp Công an) - PDF
+POST {{baseUrl}}/api/v1/rep/export
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reportType": "RESIDENT_MONTHLY",
+  "templateId": "RESIDENT_AUTHORITY",
+  "format": "PDF",
+  "params": {
+    "month": "{{month}}"
+  }
+}
+
+### 8. Xuất mẫu RESIDENT_CHANGES - mẫu RESIDENT_CHANGES_AUTHORITY (chi tiết biến động tháng) - Excel
+POST {{baseUrl}}/api/v1/rep/export
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reportType": "RESIDENT_CHANGES",
+  "templateId": "RESIDENT_CHANGES_AUTHORITY",
+  "format": "EXCEL",
+  "params": {
+    "month": "{{month}}"
+  }
+}
