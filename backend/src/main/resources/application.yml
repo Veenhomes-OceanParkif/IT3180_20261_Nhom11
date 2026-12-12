@@ -37,6 +37,13 @@ app:
     unit-code-regex: ${HOM_UNIT_CODE_REGEX:^[A-Z]\d{3,4}$}
     alert-days-ahead: ${HOM_ALERT_DAYS_AHEAD:7}
     alert-cron: ${HOM_ALERT_CRON:0 0 7 * * *}
+  # Cấu hình ngưỡng độ tuổi báo cáo nhân khẩu (UC-REP-003 LC1, BR-REP-003)
+  rep:
+    resident-report:
+      child-max-age: ${REP_CHILD_MAX_AGE:15}
+      working-min-age: ${REP_WORKING_MIN_AGE:16}
+      working-max-age: ${REP_WORKING_MAX_AGE:60}
+      sla-ms: ${REP_REPORT_SLA_MS:5000}
   crypto:
     national-id:
       aes-key: ${NATIONAL_ID_AES_KEY:BlueMoon-DEV-AES-key-change-me-in-production}
