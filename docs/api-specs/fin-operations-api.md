@@ -1,6 +1,6 @@
 # Đặc tả API – Nghiệp vụ Thu phí & Công nợ (FIN – Sprint 2)
 
-Phạm vi: `UC-FIN-003` (Kỳ thu / Đợt đóng góp), `UC-FIN-004` (Sinh nghĩa vụ thu kèm Snapshot), `UC-FIN-005` (Ghi nhận thanh toán), `UC-FIN-006` (Hủy giao dịch `VOIDED`), `UC-FIN-007` (Tra cứu công nợ & lịch sử thu).
+Phạm vi: `UC-FIN-003` (Kỳ thu / Đợt đóng góp), `UC-FIN-004` (Sinh nghĩa vụ thu kèm Snapshot), `UC-FIN-005` (Ghi nhận thanh toán), `UC-FIN-006` (Hủy giao dịch `VOIDED`), `UC-FIN-007` (Tra cứu công nợ & lịch sử thu), `UC-FIN-008` (Lập bảng kê / thông báo thu phí, xuất PDF/Excel).
 *(Đối với `UC-FIN-001` & `UC-FIN-002`, xem [fin-policy-api.md](fin-policy-api.md).)*
 
 ## 1. Phân quyền (RBAC – BR-FIN-009)
@@ -72,3 +72,29 @@ Quy tắc chính:
 Tích hợp liên module:
 - `FinDebtCheckProviderImpl` (`FinanceDebtCheckProvider`): cung cấp `hasUnpaidDebt(householdId)` và `hasUnitCharges(unitId)` cho `HOM` (`UC-HOM-001`, `UC-HOM-003`).
 - `FinSummaryQueryProviderImpl` (`FinanceSummaryQueryProvider`): cung cấp dữ liệu công nợ thật cho Tra cứu tổng hợp `REP` (`UC-REP-002`).
+
+## 6. Bảng kê / Thông báo thu phí (`UC-FIN-008`)
+
+Quyền: `ACCOUNTANT`, `ADMIN`. `RESIDENT_MANAGER` nhận `403`; chưa đăng nhập nhận `401`. Chỉ đọc dữ liệu, không gửi Email/SMS (BR-FIN-016). Số liệu lấy từ snapshot của Household Charge (BR-FIN-005); charge `CANCELLED` bị loại.
+
+### 6.1. Xem trước – `GET /api/v1/fin/statements/preview`
+
+| Tham số | Bắt buộc | Mô tả |
+| :--- | :--- | :--- |
+| `collectionPeriodId` | Có | ID kỳ thu |
+| `householdIds` | Không | Danh sách ID hộ, phân tách bằng dấu phẩy; bỏ trống = toàn bộ hộ có nghĩa vụ trong kỳ |
+
+Kết quả (`data`): thông tin kỳ, `householdCount`, `totalAmountDue/Paid/Remaining`, `statements[]` (mỗi hộ: `unitCode`, `householdCode`, `lines[]` gồm `feeTypeName`, `formula` dạng `85,50 m² × 7.000 = 598.500`, `amountDue`, `amountPaid`, `remaining`, `status`), `skippedHouseholds[]` (hộ được chọn nhưng không có nghĩa vụ trong kỳ).
+
+Lỗi: `400` kỳ chưa sinh nghĩa vụ (cần UC-FIN-004) hoặc phạm vi không có hộ nào; `404` kỳ không tồn tại.
+
+### 6.2. Xuất file – `GET /api/v1/fin/statements/export`
+
+| Tham số | Bắt buộc | Mô tả |
+| :--- | :--- | :--- |
+| `collectionPeriodId` | Có | ID kỳ thu |
+| `householdIds` | Không | Như trên |
+| `format` | Có | `PDF` hoặc `EXCEL` |
+| `mode` | Không | `NOTICE` (mặc định, mỗi hộ một trang thông báo) hoặc `SUMMARY` (bảng kê tổng hợp toàn kỳ). Excel luôn là bảng tổng hợp |
+
+Trả về tệp nhị phân (`application/pdf` hoặc `.xlsx`) kèm `Content-Disposition`. Mỗi lần xuất ghi Audit Log `FIN_STATEMENT_EXPORTED` (BR-REP-002).
