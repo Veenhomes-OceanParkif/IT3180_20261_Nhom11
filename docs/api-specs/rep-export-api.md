@@ -21,9 +21,11 @@ Lỗi: `400` loại báo cáo không tồn tại / thiếu định dạng / tham
 | `reportType` | Vai trò được xuất | Tham số lọc |
 | :--- | :--- | :--- |
 | `FEE_STATISTICS` (UC-REP-001) | ADMIN, ACCOUNTANT | `collectionPeriodId`, `feeTypeId`, `fromDate`, `toDate`, `status` |
+| `RESIDENT_MONTHLY` (UC-REP-003) | ADMIN, RESIDENT_MANAGER | `period` (`MM/YYYY` hoặc `YYYY-MM`, mặc định tháng hiện tại) |
+| `RESIDENT_CHANGES` (UC-REP-003, UC-HOM-008 LC2) | ADMIN, RESIDENT_MANAGER | `period` (`MM/YYYY` hoặc `YYYY-MM`, mặc định tháng hiện tại) |
 
 ## 4. Biểu mẫu
-Dựng sẵn: `GENERAL` (mọi báo cáo, toàn bộ cột không nhạy cảm), `FEE_DEBT` (danh sách hộ còn nợ). Có thể thêm biểu mẫu trong `application.yml`:
+Dựng sẵn: `GENERAL` (mọi báo cáo, tự động ẩn cột nhạy cảm như CCCD/ngày sinh), `FEE_DEBT` (danh sách hộ còn nợ), `RESIDENT_AUTHORITY` (biểu mẫu cơ quan chức năng đầy đủ CCCD cho `RESIDENT_MONTHLY`), `RESIDENT_CHANGES_AUTHORITY` (biểu mẫu biến động cư trú cơ quan chức năng cho `RESIDENT_CHANGES`). Có thể thêm biểu mẫu trong `application.yml`:
 
 ```yaml
 app:

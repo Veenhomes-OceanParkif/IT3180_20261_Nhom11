@@ -91,6 +91,7 @@ entity.setNationalIdLast4(p.last4());
 | `ResidencySummaryQueryProvider` | `REP` | `HomResidencySummaryQueryProvider` (`HOM`) | Cung cấp thông tin tổng hợp cư trú theo mã căn hộ hoặc CCCD cho `UC-REP-002`. |
 | `FinanceSummaryQueryProvider` | `REP` | `DefaultFinanceSummaryQueryProvider` (thay bằng bean của `FIN` khi có `HouseholdCharge`) | Cung cấp tổng quan phải thu, đã thu và công nợ của hộ cho `UC-REP-002`. |
 | `ParkingSummaryQueryProvider` | `REP` | `DefaultParkingSummaryQueryProvider` (thay bằng bean của `PRK` khi hợp nhất) | Cung cấp danh sách biển số và thẻ xe đang hoạt động của căn hộ cho `UC-REP-002`. |
+| `ResidentReportQueryProvider` | `REP` | `HomResidentReportQueryProvider` (`HOM`) | Cung cấp dữ liệu tổng hợp hộ, nhân khẩu, loại cư trú và biến động theo kỳ tháng cho `UC-REP-003` và `UC-REP-004`. |
 
 ### 2.4. Trích xuất người dùng hiện hành và phân quyền `@PreAuthorize`
 
