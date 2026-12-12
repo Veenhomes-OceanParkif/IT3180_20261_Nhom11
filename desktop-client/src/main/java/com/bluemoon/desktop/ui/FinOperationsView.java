@@ -8,6 +8,11 @@ import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.nio.file.Files;
 
 import java.util.*;
 
@@ -16,6 +21,8 @@ import java.util.*;
  * - Tab 1: Kỳ thu / Đợt đóng góp (tạo, mở, đóng kỳ; xem trước & sinh nghĩa vụ thu)
  * - Tab 2: Nghĩa vụ thu & Công nợ (tra cứu, ghi nhận thanh toán, hủy/sinh lại, xem lịch sử giao dịch)
  * - Tab 3: Lịch sử giao dịch thanh toán (tra cứu & hủy giao dịch VOIDED có lý do)
+ * - Tab 4: Bảng kê & Thông báo thu phí (UC-FIN-008: xem trước, xuất PDF/Excel để in)
+ * - Tab 5: Thống kê thu phí cơ bản (UC-REP-001: đã thu / chưa thu / còn thiếu, tổng quyên góp, xuất CSV)
  */
 public class FinOperationsView extends TabPane {
 
@@ -53,7 +60,9 @@ public class FinOperationsView extends TabPane {
         getTabs().addAll(
                 new Tab("Kỳ thu & Sinh nghĩa vụ", periodsPane()),
                 new Tab("Công nợ & Thanh toán", chargesPane()),
-                new Tab("Lịch sử giao dịch", paymentsPane())
+                new Tab("Lịch sử giao dịch", paymentsPane()),
+                new Tab("Bảng kê & Thông báo", statementPane()),
+                new Tab("Thống kê thu phí", statisticsPane())
         );
     }
 
@@ -370,5 +379,194 @@ public class FinOperationsView extends TabPane {
         pane.setPadding(new Insets(12));
         pane.search();
         return pane;
+    }
+
+    // ========================================================= Tab 4: Bảng kê / thông báo thu phí (UC-FIN-008)
+    private Node statementPane() {
+        ComboBox<Option> periodBox = new ComboBox<>();
+        periodBox.setPromptText("Chọn kỳ thu...");
+        periodBox.setPrefWidth(300);
+
+        ComboBox<Option> formatBox = new ComboBox<>();
+        formatBox.getItems().addAll(new Option("PDF", "PDF"), new Option("EXCEL", "Excel (.xlsx)"));
+        formatBox.getSelectionModel().selectFirst();
+
+        ComboBox<Option> modeBox = new ComboBox<>();
+        modeBox.getItems().addAll(new Option("NOTICE", "Thông báo từng hộ"), new Option("SUMMARY", "Bảng kê tổng hợp toàn kỳ"));
+        modeBox.getSelectionModel().selectFirst();
+
+        TableView<JsonNode> table = new TableView<>();
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        table.getColumns().addAll(List.of(
+                Ui.col("Căn hộ", 90, Ui.text("unitCode")),
+                Ui.col("Mã hộ", 130, Ui.text("householdCode")),
+                Ui.col("Công thức", 230, n -> n.path("lines").path(0).path("formula").asText("")),
+                Ui.col("Phải thu", 110, Ui.text("totalDue")),
+                Ui.col("Đã thu", 110, Ui.text("totalPaid")),
+                Ui.col("Còn nợ", 110, Ui.text("totalRemaining"))
+        ));
+        table.setPlaceholder(new Label("Chọn kỳ thu rồi bấm \"Xem trước\""));
+
+        Label summary = new Label();
+        Label skipped = new Label();
+        skipped.setWrapText(true);
+
+        Ui.async(() -> session.api().get("/api/v1/fin/collection-periods", Map.of("page", 0, "size", 100)), page -> {
+            for (JsonNode p : Ui.list(page.path("content"))) {
+                periodBox.getItems().add(new Option(p.path("id").asLong(),
+                        p.path("code").asText() + " - " + p.path("name").asText()));
+            }
+        });
+
+        Button preview = new Button("Xem trước");
+        preview.setOnAction(e -> {
+            if (periodBox.getValue() == null) {
+                Ui.error("Vui lòng chọn kỳ thu");
+                return;
+            }
+            Map<String, Object> q = Map.of("collectionPeriodId", periodBox.getValue().value());
+            Ui.async(() -> session.api().get("/api/v1/fin/statements/preview", q), st -> {
+                table.getItems().setAll(Ui.list(st.path("statements")));
+                summary.setText(String.format("%d hộ | Phải thu: %s | Đã thu: %s | Còn nợ: %s VNĐ | Hạn nộp: %s",
+                        st.path("householdCount").asInt(), st.path("totalAmountDue").asText("0"),
+                        st.path("totalAmountPaid").asText("0"), st.path("totalRemaining").asText("0"),
+                        Ui.dmy(st.path("dueDate").asText(""))));
+                skipped.setText("");
+            });
+        });
+
+        Button export = new Button("Xuất file để in");
+        export.setOnAction(e -> {
+            if (periodBox.getValue() == null) {
+                Ui.error("Vui lòng chọn kỳ thu");
+                return;
+            }
+            String format = (String) formatBox.getValue().value();
+            String mode = (String) modeBox.getValue().value();
+            String ext = "PDF".equals(format) ? ".pdf" : ".xlsx";
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Lưu bảng kê / thông báo thu phí");
+            fc.setInitialFileName(("NOTICE".equals(mode) ? "thong-bao-thu-phi" : "bang-ke-thu-phi") + ext);
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                    "PDF".equals(format) ? "PDF (*.pdf)" : "Excel (*.xlsx)", "*" + ext));
+            File file = fc.showSaveDialog(getScene().getWindow());
+            if (file == null) return;
+
+            Map<String, Object> q = new LinkedHashMap<>();
+            q.put("collectionPeriodId", periodBox.getValue().value());
+            q.put("format", format);
+            q.put("mode", mode);
+            List<JsonNode> picked = table.getSelectionModel().getSelectedItems();
+            if (!picked.isEmpty()) { // không chọn dòng nào = toàn bộ hộ trong kỳ
+                StringJoiner ids = new StringJoiner(",");
+                for (JsonNode n : picked) ids.add(n.path("householdId").asText());
+                q.put("householdIds", ids.toString());
+            }
+            Ui.async(() -> session.api().download("/api/v1/fin/statements/export", q), bytes -> {
+                try {
+                    Files.write(file.toPath(), bytes);
+                    Ui.info("Đã xuất tệp: " + file.getAbsolutePath());
+                } catch (Exception ex) {
+                    Ui.error("Không ghi được tệp: " + ex.getMessage());
+                }
+            });
+        });
+
+        HBox toolbar = new HBox(8, periodBox, preview, new Separator(), modeBox, formatBox, export);
+        Label hint = new Label("Chọn các dòng (Ctrl/Shift + click) để chỉ xuất một số hộ; không chọn dòng nào sẽ xuất toàn bộ hộ trong kỳ.");
+        VBox box = new VBox(8, toolbar, hint, table, summary, skipped);
+        VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
+        box.setPadding(new Insets(12));
+        return box;
+    }
+
+    // ========================================================= Tab 5: Thống kê thu phí cơ bản (UC-REP-001)
+    private Node statisticsPane() {
+        ComboBox<Option> periodBox = new ComboBox<>();
+        periodBox.getItems().add(new Option(null, "Tất cả kỳ thu"));
+        periodBox.getSelectionModel().selectFirst();
+        periodBox.setPrefWidth(280);
+
+        ComboBox<Option> statusBox = new ComboBox<>();
+        statusBox.getItems().addAll(new Option(null, "Mọi trạng thái"), new Option("PAID", "Đã đóng"),
+                new Option("PARTIAL", "Còn thiếu"), new Option("UNPAID", "Chưa đóng"));
+        statusBox.getSelectionModel().selectFirst();
+
+        Ui.async(() -> session.api().get("/api/v1/fin/collection-periods", Map.of("page", 0, "size", 100)), page -> {
+            for (JsonNode p : Ui.list(page.path("content"))) {
+                periodBox.getItems().add(new Option(p.path("id").asLong(),
+                        p.path("code").asText() + " - " + p.path("name").asText()));
+            }
+        });
+
+        Label totals = new Label("Chọn kỳ thu rồi bấm \"Thống kê\"");
+        Label households = new Label();
+        Label donation = new Label();
+
+        TableView<JsonNode> table = new TableView<>();
+        table.getColumns().addAll(List.of(
+                Ui.col("Kỳ thu", 100, Ui.text("collectionPeriodCode")),
+                Ui.col("Khoản thu", 160, Ui.text("feeTypeName")),
+                Ui.col("Căn hộ", 80, Ui.text("unitCode")),
+                Ui.col("Mã hộ", 120, Ui.text("householdCode")),
+                Ui.col("Phải thu", 100, Ui.text("amountDue")),
+                Ui.col("Đã thu", 100, Ui.text("amountPaid")),
+                Ui.col("Còn nợ", 100, Ui.text("remainingDebt")),
+                Ui.col("Vượt", 80, Ui.text("overpaidAmount")),
+                Ui.col("Trạng thái", 90, Ui.text("status"))
+        ));
+
+        java.util.function.Supplier<Map<String, Object>> query = () -> {
+            Map<String, Object> q = new LinkedHashMap<>();
+            if (periodBox.getValue() != null && periodBox.getValue().value() != null) {
+                q.put("collectionPeriodId", periodBox.getValue().value());
+            }
+            if (statusBox.getValue() != null && statusBox.getValue().value() != null) {
+                q.put("status", statusBox.getValue().value());
+            }
+            return q;
+        };
+
+        Button run = new Button("Thống kê");
+        run.setDefaultButton(true);
+        run.setOnAction(e -> {
+            Map<String, Object> q = query.get();
+            Ui.async(() -> session.api().get("/api/v1/rep/fee-statistics", q), st -> {
+                totals.setText(String.format("Tổng phải thu: %s | Đã thu: %s | Còn nợ: %s VNĐ | Tỷ lệ thu: %s%%",
+                        st.path("totalAmountDue").asText("0"), st.path("totalAmountPaid").asText("0"),
+                        st.path("totalRemainingDebt").asText("0"), st.path("collectionRatePercent").asText("0")));
+                households.setText(String.format("Số hộ: %d | Đã đóng: %d | Còn thiếu: %d | Chưa đóng: %d",
+                        st.path("totalHouseholds").asInt(), st.path("paidHouseholds").asInt(),
+                        st.path("partialHouseholds").asInt(), st.path("unpaidHouseholds").asInt()));
+                donation.setText("Tổng quyên góp tự nguyện đã thu: " + st.path("donationTotalCollected").asText("0") + " VNĐ"
+                        + (st.path("notice").isNull() || st.path("notice").asText("").isBlank()
+                        ? "" : "  (" + st.path("notice").asText() + ")"));
+                table.getItems().setAll(Ui.list(st.path("households")));
+            });
+        });
+
+        Button export = new Button("Xuất CSV");
+        export.setOnAction(e -> {
+            FileChooser fc = new FileChooser();
+            fc.setTitle("Lưu thống kê thu phí");
+            fc.setInitialFileName("thong-ke-thu-phi.csv");
+            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV (*.csv)", "*.csv"));
+            File file = fc.showSaveDialog(getScene().getWindow());
+            if (file == null) return;
+            Map<String, Object> q = query.get();
+            Ui.async(() -> session.api().download("/api/v1/rep/fee-statistics/export", q), bytes -> {
+                try {
+                    Files.write(file.toPath(), bytes);
+                    Ui.info("Đã xuất tệp: " + file.getAbsolutePath());
+                } catch (Exception ex) {
+                    Ui.error("Không ghi được tệp: " + ex.getMessage());
+                }
+            });
+        });
+
+        VBox box = new VBox(8, new HBox(8, periodBox, statusBox, run, export), totals, households, donation, table);
+        VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
+        box.setPadding(new Insets(12));
+        return box;
     }
 }
