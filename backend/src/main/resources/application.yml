@@ -27,6 +27,11 @@ app:
       password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin@12345}
       full-name: ${BOOTSTRAP_ADMIN_FULLNAME:Quản trị viên hệ thống}
 
+  # Dữ liệu mẫu SQL phục vụ demo (mặc định tắt trong test/prod; bật qua run-backend.bat)
+  demo-seed:
+    enabled: ${APP_DEMO_SEED_ENABLED:false}
+    script: ${APP_DEMO_SEED_SCRIPT:classpath:db/demo/demo-seed.sql}
+
   # Cấu hình HOM & Mã hóa CCCD (NFR-SEC-004, BR-HOM-001, UC-HOM-009)
   hom:
     unit-code-regex: ${HOM_UNIT_CODE_REGEX:^[A-Z]\d{3,4}$}

@@ -38,11 +38,15 @@ if %ERRORLEVEL% neq 0 (
 
 echo ========================================================
 echo   Dang khoi dong BlueMoon Backend (Port 8080)...
-echo   Moi truong: H2 In-Memory (San sang, khong can cai MySQL)
+echo   Moi truong: H2 In-Memory + Nap du lieu mau (demo-seed.sql)
+echo   Tai khoan demo san sang (khong can doi mat khau):
+echo   - ADMIN           : admin  / Admin@12345
+echo   - RESIDENT_MANAGER: quanly / Demo@12345
+echo   - ACCOUNTANT      : ketoan / Demo@12345
 echo   Khi server chay xong:
-echo   - Mo trinh duyet vao: http://localhost:8080
-echo   - Hoac click dup file: test-portal.html de test
+echo   - Chay run-desktop.bat de mo giao dien JavaFX
+echo   - Hoac mo trinh duyet: http://localhost:8080
 echo ========================================================
 echo.
-call mvn spring-boot:run
+call mvn spring-boot:run "-Dspring-boot.run.arguments=--app.demo-seed.enabled=true"
 pause
