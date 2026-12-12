@@ -35,6 +35,12 @@ app:
     unit-code-regex: '^[A-Z]\d{3,4}$'
     alert-days-ahead: 7
     alert-cron: '-'
+  rep:
+    resident-report:
+      child-max-age: 15
+      working-min-age: 16
+      working-max-age: 60
+      sla-ms: 5000
   crypto:
     national-id:
       aes-key: Test-AES-Key-For-BlueMoon-Integration-Tests
