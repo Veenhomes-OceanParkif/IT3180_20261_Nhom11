@@ -6,6 +6,7 @@ import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.fin.dto.ChargeStatementResponse;
 import com.bluemoon.fin.entity.*;
+import com.bluemoon.fin.repository.ChargeItemRepository;
 import com.bluemoon.fin.repository.CollectionPeriodRepository;
 import com.bluemoon.fin.repository.FeeTypeRepository;
 import com.bluemoon.fin.repository.HouseholdChargeRepository;
@@ -36,6 +37,7 @@ class ChargeStatementServiceTest {
     @Mock HouseholdChargeRepository householdChargeRepository;
     @Mock CollectionPeriodRepository collectionPeriodRepository;
     @Mock FeeTypeRepository feeTypeRepository;
+    @Mock ChargeItemRepository chargeItemRepository;
     @Mock AuditLogger auditLogger;
 
     @InjectMocks ChargeStatementService service;
@@ -158,5 +160,31 @@ class ChargeStatementServiceTest {
         assertThat(ChargeStatementService.money(new BigDecimal("71820000"))).isEqualTo("71.820.000");
         assertThat(ChargeStatementService.money(new BigDecimal("1000.50"))).isEqualTo("1.000,50");
         assertThat(ChargeStatementService.decimal2(new BigDecimal("85.5"))).isEqualTo("85,50");
+    }
+
+    @Test
+    @DisplayName("Phí gửi xe: bảng kê kèm chi tiết từng biển số; PDF và Excel xuất được")
+    void parkingCharge_listsPlates() {
+        HouseholdCharge parking = HouseholdCharge.builder().id(3L).collectionPeriodId(10L).feeTypeId(1L)
+                .householdId(101L).householdCode("HH-A1205").unitId(501L).unitCode("A1205")
+                .calculationMethod(CalculationMethod.PER_VEHICLE)
+                .unitPriceSnapshot(new BigDecimal("70000.00")).quantitySnapshot(new BigDecimal("2"))
+                .amountDue(new BigDecimal("140000.00")).amountPaid(BigDecimal.ZERO).overpaidAmount(BigDecimal.ZERO)
+                .status(ChargeStatus.UNPAID).build();
+        stubBasics(List.of(parking));
+        when(chargeItemRepository.findByChargeIdInOrderByChargeIdAscPlateNumberAsc(any())).thenReturn(List.of(
+                ChargeItem.builder().chargeId(3L).plateNumber("30H-999.99").vehicleTypeCode("CAR")
+                        .unitPriceSnapshot(new BigDecimal("70000")).amount(new BigDecimal("70000")).build(),
+                ChargeItem.builder().chargeId(3L).plateNumber("59A1-123.45").vehicleTypeCode("MOTORBIKE")
+                        .unitPriceSnapshot(new BigDecimal("70000")).amount(new BigDecimal("70000")).build()));
+
+        ChargeStatementResponse res = service.buildStatement(10L, null);
+
+        ChargeStatementResponse.Line line = res.getStatements().get(0).getLines().get(0);
+        assertThat(line.getFormula()).isEqualTo("2 xe × 70.000 = 140.000");
+        assertThat(line.getItems()).extracting(ChargeStatementResponse.VehicleItem::getPlateNumber)
+                .containsExactly("30H-999.99", "59A1-123.45");
+        assertThat(service.renderPdf(res, ChargeStatementService.Mode.NOTICE).length).isGreaterThan(1000);
+        assertThat(service.renderExcel(res).length).isGreaterThan(100);
     }
 }

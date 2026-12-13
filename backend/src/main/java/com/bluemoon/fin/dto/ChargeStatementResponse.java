@@ -65,5 +65,18 @@ public class ChargeStatementResponse {
         private BigDecimal amountPaid;
         private BigDecimal remaining;
         private String status;
+        /** Chi tiết theo từng biển số (chỉ có với phí gửi xe PER_VEHICLE), rỗng với khoản khác. */
+        private List<VehicleItem> items;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class VehicleItem {
+        private String plateNumber;
+        private String vehicleTypeCode;
+        private BigDecimal unitPrice;
+        private BigDecimal amount;
     }
 }
