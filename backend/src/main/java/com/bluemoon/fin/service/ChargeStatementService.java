@@ -9,11 +9,14 @@ import com.bluemoon.common.util.SimplePdfWriter;
 import com.bluemoon.common.util.SimpleXlsxExporter;
 import com.bluemoon.fin.dto.ChargeStatementResponse;
 import com.bluemoon.fin.dto.ChargeStatementResponse.HouseholdStatement;
+import com.bluemoon.fin.dto.ChargeStatementResponse.VehicleItem;
 import com.bluemoon.fin.dto.ChargeStatementResponse.Line;
 import com.bluemoon.fin.entity.ChargeStatus;
+import com.bluemoon.fin.entity.ChargeItem;
 import com.bluemoon.fin.entity.CollectionPeriod;
 import com.bluemoon.fin.entity.FeeType;
 import com.bluemoon.fin.entity.HouseholdCharge;
+import com.bluemoon.fin.repository.ChargeItemRepository;
 import com.bluemoon.fin.repository.CollectionPeriodRepository;
 import com.bluemoon.fin.repository.FeeTypeRepository;
 import com.bluemoon.fin.repository.HouseholdChargeRepository;
@@ -51,6 +54,7 @@ public class ChargeStatementService {
     private final HouseholdChargeRepository householdChargeRepository;
     private final CollectionPeriodRepository collectionPeriodRepository;
     private final FeeTypeRepository feeTypeRepository;
+    private final ChargeItemRepository chargeItemRepository;
     private final AuditLogger auditLogger;
 
     // ------------------------------------------------------------------ preview
@@ -91,6 +95,15 @@ public class ChargeStatementService {
         Map<Long, FeeType> feeTypes = feeTypeRepository.findAllById(feeTypeIds).stream()
                 .collect(Collectors.toMap(FeeType::getId, Function.identity()));
 
+        // Chi tiết từng biển số của phí gửi xe (UC-FIN-008 bước 3)
+        Map<Long, List<VehicleItem>> itemsByCharge = new HashMap<>();
+        List<Long> chargeIds = charges.stream().map(HouseholdCharge::getId).toList();
+        for (ChargeItem it : chargeItemRepository.findByChargeIdInOrderByChargeIdAscPlateNumberAsc(chargeIds)) {
+            itemsByCharge.computeIfAbsent(it.getChargeId(), k -> new ArrayList<>()).add(VehicleItem.builder()
+                    .plateNumber(it.getPlateNumber()).vehicleTypeCode(it.getVehicleTypeCode())
+                    .unitPrice(it.getUnitPriceSnapshot()).amount(it.getAmount()).build());
+        }
+
         Map<Long, List<HouseholdCharge>> byHousehold = charges.stream()
                 .sorted(Comparator.comparing(HouseholdCharge::getUnitCode, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                         .thenComparing(HouseholdCharge::getId))
@@ -112,6 +125,7 @@ public class ChargeStatementService {
                         .amountPaid(c.getAmountPaid())
                         .remaining(c.getRemainingAmount())
                         .status(c.getStatus().name())
+                        .items(itemsByCharge.getOrDefault(c.getId(), List.of()))
                         .build());
                 due = due.add(c.getAmountDue());
                 paid = paid.add(c.getAmountPaid());
@@ -207,6 +221,10 @@ public class ChargeStatementService {
                     pdf.row(noticeW, new String[]{String.valueOf(i++), l.getFeeTypeName(), l.getFormula(),
                             money(l.getAmountDue()), money(l.getAmountPaid()), money(l.getRemaining())},
                             noticeR, false, false, 9.5f);
+                    for (VehicleItem v : l.getItems()) {   // phí gửi xe: chi tiết từng biển số
+                        pdf.row(noticeW, new String[]{"", "   • " + v.getPlateNumber() + " (" + vehicleLabel(v.getVehicleTypeCode()) + ")",
+                                money(v.getUnitPrice()) + " đ/xe", "", "", ""}, noticeR, false, false, 9f);
+                    }
                 }
                 pdf.row(noticeW, new String[]{"", "TỔNG CỘNG", "", money(hs.getTotalDue()),
                         money(hs.getTotalPaid()), money(hs.getTotalRemaining())}, noticeR, true, false, 9.5f);
@@ -254,11 +272,24 @@ public class ChargeStatementService {
                 rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), nz(l.getFeeTypeName()), nz(l.getFormula()),
                         money(l.getAmountDue()), money(l.getAmountPaid()), money(l.getRemaining()),
                         l.getStatus(), date(st.getDueDate())));
+                for (VehicleItem v : l.getItems()) {       // dòng chi tiết biển số, không có số tiền để khỏi cộng trùng
+                    rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), "  Biển số " + v.getPlateNumber(),
+                            vehicleLabel(v.getVehicleTypeCode()) + ": " + money(v.getUnitPrice()) + " đ/xe", "", "", "", "", ""));
+                }
             }
         }
         rows.add(List.of("TỔNG CỘNG", String.valueOf(st.getHouseholdCount()) + " hộ", "", "",
                 money(st.getTotalAmountDue()), money(st.getTotalAmountPaid()), money(st.getTotalRemaining()), "", ""));
         return SimpleXlsxExporter.exportSheet("Bang ke " + st.getCollectionPeriodCode(), headers, rows);
+    }
+
+    private static String vehicleLabel(String code) {
+        if (code == null) return "";
+        return switch (code.toUpperCase()) {
+            case "MOTORBIKE" -> "Xe máy";
+            case "CAR" -> "Ô tô";
+            default -> code;
+        };
     }
 
     private static void header(SimplePdfWriter pdf, String title) {
