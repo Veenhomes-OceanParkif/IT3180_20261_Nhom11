@@ -25,6 +25,7 @@ public class GenerateChargesPreviewResponse {
     private int totalActiveHouseholds;
     private int toGenerateCount;
     private int skippedExistingCount;
+    private int skippedNoVehicleCount;
     private BigDecimal totalAmountDue;
     private List<PreviewItem> items;
 
@@ -42,6 +43,7 @@ public class GenerateChargesPreviewResponse {
         private BigDecimal unitPriceSnapshot;
         private BigDecimal areaM2Snapshot;
         private BigDecimal quantitySnapshot;
+        private List<ParkingChargeLineResponse> parkingItems;
         private BigDecimal amountDue;
         private boolean alreadyExists;
     }

@@ -4,6 +4,7 @@ import com.bluemoon.common.audit.AuditLogRequest;
 import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.prk.entity.ParkingCard;
+import com.bluemoon.prk.entity.ParkingCardStatus;
 import com.bluemoon.prk.entity.PrkHistoryTarget;
 import com.bluemoon.prk.entity.PrkStatusHistory;
 import com.bluemoon.prk.entity.Vehicle;
@@ -199,6 +200,24 @@ public class PrkServiceSupport {
         return new CardContext(
                 context.vehicle(), context.registration(), card
         );
+    }
+
+    /**
+     * Invalidate issued cards on vehicle deactivation/cancellation.
+     * Caller must hold the vehicle write lock and be inside its transaction.
+     */
+    public void disableIssuedCards(Long vehicleId, String reason, Long actorId,
+                                   String actorUsername, String actorRole, String clientIp) {
+        for (ParkingCard card : cardRepository.findAllByVehicleIdAndStatus(vehicleId, ParkingCardStatus.ISSUED)) {
+            card.setStatus(ParkingCardStatus.DISABLED);
+            cardRepository.saveAndFlush(card);
+            history(PrkHistoryTarget.PARKING_CARD, card.getId(), vehicleId,
+                    ParkingCardStatus.ISSUED.name(), ParkingCardStatus.DISABLED.name(),
+                    today(), reason, actorId, actorUsername);
+            audit("PARKING_CARD_DISABLED", "PARKING_CARD", card.getId(),
+                    "Vô hiệu hóa thẻ " + card.getCardNumber() + ": " + reason,
+                    actorId, actorUsername, actorRole, clientIp);
+        }
     }
 
     /**

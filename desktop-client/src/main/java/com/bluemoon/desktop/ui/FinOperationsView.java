@@ -129,6 +129,7 @@ public class FinOperationsView extends TabPane {
             JsonNode sel = pane.requireSelection();
             if (sel == null) return;
             long periodId = sel.path("id").asLong();
+            generate.setDisable(true);
             Ui.async(() -> session.api().get("/api/v1/fin/collection-periods/" + periodId + "/charges/preview", null), preview -> {
                 String msg = String.format(
                         "Xem trước sinh nghĩa vụ cho kỳ %s:\n- Hộ đang cư trú: %d\n- Sẽ sinh mới: %d hộ\n- Bỏ qua (đã có): %d hộ\n- Tổng tiền phải thu: %s VNĐ\n\nXác nhận sinh nghĩa vụ thu?",
@@ -137,14 +138,29 @@ public class FinOperationsView extends TabPane {
                         preview.path("toGenerateCount").asInt(),
                         preview.path("skippedExistingCount").asInt(),
                         preview.path("totalAmountDue").asText("0"));
-                if (!Ui.confirm(msg)) return;
+                boolean parking = "PRK".equals(preview.path("feeTypeCode").asText())
+                        || preview.path("skippedNoVehicleCount").asInt() > 0
+                        || Ui.list(preview.path("items")).stream().anyMatch(n ->
+                                "PER_VEHICLE".equals(n.path("calculationMethod").asText()));
+                if (!(parking ? ParkingBillingDialogs.confirmGeneration(preview) : Ui.confirm(msg))) {
+                    generate.setDisable(false);
+                    return;
+                }
                 Ui.async(() -> session.api().post("/api/v1/fin/collection-periods/" + periodId + "/charges/generate", null), res -> {
-                    Ui.info(String.format("Sinh nghĩa vụ thu thành công: %d hộ mới, %d bỏ qua, tổng phải thu %s VNĐ.",
+                    Ui.info(String.format("Sinh nghĩa vụ thu thành công: %d hộ mới, %d đã có, %d không có xe, tổng phải thu %s VNĐ.",
                             res.path("generatedCount").asInt(),
                             res.path("skippedExistingCount").asInt(),
+                            res.path("skippedNoVehicleCount").asInt(),
                             res.path("totalAmountDue").asText("0")));
+                    generate.setDisable(false);
                     pane.reload();
+                }, ex -> {
+                    generate.setDisable(false);
+                    Ui.error(ex.fullMessage());
                 });
+            }, ex -> {
+                generate.setDisable(false);
+                Ui.error(ex.fullMessage());
             });
         });
 
@@ -234,6 +250,14 @@ public class FinOperationsView extends TabPane {
         Button pay = new Button("Ghi nhận thanh toán");
         Button cancel = new Button("Hủy nghĩa vụ");
         Button history = new Button("Lịch sử thu");
+        Button parkingDetails = new Button("Chi tiết xe");
+        parkingDetails.setOnAction(e -> {
+            JsonNode sel = pane.requireSelection();
+            if (sel == null) return;
+            long id = sel.path("id").asLong();
+            Ui.async(() -> session.api().get("/api/v1/fin/charges/" + id, null),
+                    ParkingBillingDialogs::details);
+        });
 
         boolean isAcc = session.isAccountant();
         pay.setVisible(isAcc);
@@ -312,7 +336,7 @@ public class FinOperationsView extends TabPane {
             });
         });
 
-        pane.setToolbar(new HBox(8, statusFilter, keyword, search, new Separator(), pay, cancel, history));
+        pane.setToolbar(new HBox(8, statusFilter, keyword, search, new Separator(), pay, cancel, history, parkingDetails));
         pane.setPadding(new Insets(12));
         pane.search();
         return pane;
@@ -411,31 +435,76 @@ public class FinOperationsView extends TabPane {
         Label skipped = new Label();
         skipped.setWrapText(true);
 
-        Ui.async(() -> session.api().get("/api/v1/fin/collection-periods", Map.of("page", 0, "size", 100)), page -> {
-            for (JsonNode p : Ui.list(page.path("content"))) {
-                periodBox.getItems().add(new Option(p.path("id").asLong(),
-                        p.path("code").asText() + " - " + p.path("name").asText()));
-            }
-        });
+        Button reloadPeriods = new Button("Tải kỳ thu");
+        Runnable loadPeriods = () -> {
+            reloadPeriods.setDisable(true);
+            Ui.async(() -> {
+                List<Option> options = new ArrayList<>();
+                for (int i = 0; ; i++) {
+                    JsonNode page = session.api().get("/api/v1/fin/collection-periods", Map.of("page", i, "size", 100));
+                    for (JsonNode p : Ui.list(page.path("content"))) {
+                        options.add(new Option(p.path("id").asLong(), p.path("code").asText() + " - " + p.path("name").asText()));
+                    }
+                    if (i + 1 >= page.path("totalPages").asInt()) break;
+                }
+                return options;
+            }, options -> {
+                Object prior = periodBox.getValue() == null ? null : periodBox.getValue().value();
+                periodBox.getItems().setAll(options);
+                periodBox.setValue(options.stream().filter(o -> Objects.equals(o.value(), prior)).findFirst().orElse(null));
+                reloadPeriods.setDisable(false);
+            }, ex -> {
+                reloadPeriods.setDisable(false);
+                Ui.error(ex.fullMessage());
+            });
+        };
+        reloadPeriods.setOnAction(e -> loadPeriods.run());
+        loadPeriods.run();
 
         Button preview = new Button("Xem trước");
+        Button export = new Button("Xuất file để in");
+        Button detail = new Button("Chi tiết khoản thu / xe");
+        export.setDisable(true);
+        detail.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        detail.setOnAction(e -> {
+            JsonNode selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) ParkingBillingDialogs.statement(selected);
+        });
+        final long[] previewSequence = {0};
+        periodBox.valueProperty().addListener((obs, old, current) -> {
+            previewSequence[0]++;
+            table.getItems().clear();
+            summary.setText("");
+            skipped.setText("");
+            export.setDisable(true);
+        });
         preview.setOnAction(e -> {
             if (periodBox.getValue() == null) {
                 Ui.error("Vui lòng chọn kỳ thu");
                 return;
             }
             Map<String, Object> q = Map.of("collectionPeriodId", periodBox.getValue().value());
+            long sequence = ++previewSequence[0];
+            table.getItems().clear();
+            summary.setText("");
+            skipped.setText("");
+            export.setDisable(true);
             Ui.async(() -> session.api().get("/api/v1/fin/statements/preview", q), st -> {
+                if (sequence != previewSequence[0]) return;
                 table.getItems().setAll(Ui.list(st.path("statements")));
                 summary.setText(String.format("%d hộ | Phải thu: %s | Đã thu: %s | Còn nợ: %s VNĐ | Hạn nộp: %s",
                         st.path("householdCount").asInt(), st.path("totalAmountDue").asText("0"),
                         st.path("totalAmountPaid").asText("0"), st.path("totalRemaining").asText("0"),
                         Ui.dmy(st.path("dueDate").asText(""))));
-                skipped.setText("");
+                List<String> missing = Ui.list(st.path("skippedHouseholds")).stream().map(JsonNode::asText).toList();
+                skipped.setText(missing.isEmpty() ? "" : "Hộ không có nghĩa vụ: " + String.join(", ", missing));
+                export.setDisable(false);
+            }, ex -> {
+                if (sequence == previewSequence[0]) Ui.error(ex.fullMessage());
             });
         });
 
-        Button export = new Button("Xuất file để in");
+
         export.setOnAction(e -> {
             if (periodBox.getValue() == null) {
                 Ui.error("Vui lòng chọn kỳ thu");
@@ -472,7 +541,7 @@ public class FinOperationsView extends TabPane {
             });
         });
 
-        HBox toolbar = new HBox(8, periodBox, preview, new Separator(), modeBox, formatBox, export);
+        javafx.scene.layout.FlowPane toolbar = new javafx.scene.layout.FlowPane(8, 8, periodBox, reloadPeriods, preview, detail, modeBox, formatBox, export);
         Label hint = new Label("Chọn các dòng (Ctrl/Shift + click) để chỉ xuất một số hộ; không chọn dòng nào sẽ xuất toàn bộ hộ trong kỳ.");
         VBox box = new VBox(8, toolbar, hint, table, summary, skipped);
         VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);

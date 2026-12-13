@@ -6,6 +6,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import java.util.Locale;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,6 +25,7 @@ import lombok.Setter;
 @Entity
 @Table(
         name = "prk_vehicles",
+        uniqueConstraints = @UniqueConstraint(name = "uk_prk_active_plate", columnNames = "active_plate_key"),
         indexes = {
                 @Index(name = "idx_prk_vehicle_unit", columnList = "unit_id"),
                 @Index(name = "idx_prk_vehicle_plate", columnList = "plate_number"),
@@ -66,4 +72,18 @@ public class Vehicle extends PrkBaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private VehicleStatus status = VehicleStatus.INACTIVE;
+
+    // NULL for inactive vehicles; unique for active vehicles only.
+    // Works with H2 and MySQL and protects concurrent registrations/edits.
+    @Setter(AccessLevel.NONE)
+    @Column(name = "active_plate_key", length = 20)
+    private String activePlateKey;
+
+    @PrePersist
+    @PreUpdate
+    private void syncActivePlateKey() {
+        activePlateKey = status == VehicleStatus.ACTIVE && plateNumber != null
+                ? plateNumber.toUpperCase(Locale.ROOT).replaceAll("[\\s.\\-]", "")
+                : null;
+    }
 }

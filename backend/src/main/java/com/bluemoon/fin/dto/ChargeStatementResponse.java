@@ -61,6 +61,11 @@ public class ChargeStatementResponse {
         private String feeTypeName;
         /** Công thức hiển thị, ví dụ "85,50 m² × 7.000 = 598.500". */
         private String formula;
+        /** Immutable vehicle-level snapshots; these are details, not additional charges. */
+        @Builder.Default
+        private List<ParkingChargeLineResponse> parkingItems = List.of();
+        /** True for pre-Phase-6 PER_VEHICLE charges without vehicle snapshots. */
+        private boolean parkingDetailsUnavailable;
         private BigDecimal amountDue;
         private BigDecimal amountPaid;
         private BigDecimal remaining;

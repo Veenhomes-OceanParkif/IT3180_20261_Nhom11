@@ -5,6 +5,8 @@ import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,12 +37,15 @@ public class Employee {
     @Column(name = "national_id_enc", nullable = false, length = 128)
     private byte[] nationalIdEnc;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "national_id_hash", nullable = false, unique = true, length = 64)
     private String nationalIdHash;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "national_id_last4", length = 4)
     private String nationalIdLast4;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "phone", nullable = false, length = 10)
     private String phone;
 

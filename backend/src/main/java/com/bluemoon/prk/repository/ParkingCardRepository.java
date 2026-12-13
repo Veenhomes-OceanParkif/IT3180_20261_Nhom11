@@ -11,12 +11,32 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 /**
  * EN: Database access for parking cards.
  * VI: Truy cập CSDL cho thẻ xe.
  */
 public interface ParkingCardRepository extends JpaRepository<ParkingCard, Long> {
+
+    @Query("""
+            select c from ParkingCard c
+            where (:vehicleId is null or c.vehicleId = :vehicleId)
+              and (:registrationId is null or c.registrationId = :registrationId)
+              and (:status is null or c.status = :status)
+              and (:cardNumber is null or upper(c.cardNumber) like concat('%', :cardNumber, '%'))
+            """)
+    Page<ParkingCard> search(@Param("vehicleId") Long vehicleId,
+                             @Param("registrationId") Long registrationId,
+                             @Param("status") ParkingCardStatus status,
+                             @Param("cardNumber") String number,
+                             Pageable pageable);
+
+    // Current locking reads after the vehicle lock: avoid stale MySQL snapshots.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<ParkingCard> findAllByVehicleIdAndStatus(Long vehicleId, ParkingCardStatus status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<ParkingCard> findAllByReplacesCardId(Long replacesCardId);
 
     // EN: Find a card by its unique, normalized number.
     // VI: Tìm thẻ theo mã duy nhất đã được chuẩn hóa.

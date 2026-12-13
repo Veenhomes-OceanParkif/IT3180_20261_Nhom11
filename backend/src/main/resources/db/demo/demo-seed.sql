@@ -297,11 +297,14 @@ INSERT INTO fee_policies (
 );
 
 INSERT INTO fee_policies (
-    fee_type_id, calculation_method, unit_price, billing_cycle, unit_type,
+    fee_type_id, calculation_method, unit_price, billing_cycle, unit_type, vehicle_type_code,
     effective_from, effective_to, note, created_by, created_at, updated_at
 ) VALUES (
-    (SELECT id FROM fee_types WHERE code = 'PRK'), 'PER_VEHICLE', 70000.00, 'MONTHLY', NULL,
+    (SELECT id FROM fee_types WHERE code = 'PRK'), 'PER_VEHICLE', 70000.00, 'MONTHLY', NULL, 'MOTORBIKE',
     '2026-01-01', NULL, 'Phí gửi xe máy tiêu chuẩn', 'admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+), (
+    (SELECT id FROM fee_types WHERE code = 'PRK'), 'PER_VEHICLE', 1200000.00, 'MONTHLY', NULL, 'CAR',
+    '2026-01-01', NULL, 'Phí gửi ô tô tiêu chuẩn', 'admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 );
 
 INSERT INTO fee_policies (
