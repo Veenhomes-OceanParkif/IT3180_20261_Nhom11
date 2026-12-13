@@ -41,6 +41,7 @@ public class HouseholdChargeService {
     private final FeeTypeRepository feeTypeRepository;
     private final FeePolicyRepository feePolicyRepository;
     private final HouseholdQueryService householdQueryService;
+    private final ParkingChargeSupport parkingChargeSupport;
     private final AuditLogger auditLogger;
 
     @Transactional(readOnly = true)
@@ -119,6 +120,9 @@ public class HouseholdChargeService {
 
             HouseholdCharge charge = buildChargeWithSnapshot(period, feeType, hh, actorUsername);
             householdChargeRepository.save(charge);
+            if (charge.getCalculationMethod() == CalculationMethod.PER_VEHICLE) {
+                parkingChargeSupport.saveItems(charge, feeType, period.getStartDate());   // chi tiết theo biển số
+            }
             generatedCount++;
             totalAmount = totalAmount.add(charge.getAmountDue());
         }
@@ -197,6 +201,9 @@ public class HouseholdChargeService {
 
         HouseholdCharge regenerated = buildChargeWithSnapshot(period, feeType, activeHousehold, actorUsername);
         HouseholdCharge saved = householdChargeRepository.save(regenerated);
+        if (saved.getCalculationMethod() == CalculationMethod.PER_VEHICLE) {
+            parkingChargeSupport.saveItems(saved, feeType, period.getStartDate());
+        }
 
         auditLogger.log(AuditLogRequest.builder()
                 .actorId(actorId)
@@ -322,8 +329,10 @@ public class HouseholdChargeService {
             }
             case FIXED_PER_HOUSEHOLD -> amountDue = policy.getUnitPrice().setScale(2, RoundingMode.HALF_UP);
             case PER_VEHICLE -> {
-                quantity = BigDecimal.ZERO;
-                amountDue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                // UC-FIN-004 LC1: số xe đủ điều kiện tại ngày chốt kỳ lấy từ PRK (UC-PRK-004)
+                quantity = BigDecimal.valueOf(
+                        parkingChargeSupport.vehiclesFor(feeType, hh.unitId(), period.getStartDate()).size());
+                amountDue = policy.getUnitPrice().multiply(quantity).setScale(2, RoundingMode.HALF_UP);
             }
             case MANUAL_AMOUNT -> amountDue = period.getDefaultAmount() != null
                     ? period.getDefaultAmount().setScale(2, RoundingMode.HALF_UP)
