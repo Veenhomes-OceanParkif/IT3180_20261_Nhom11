@@ -1,0 +1,67 @@
+name: bluemoon-production
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: bluemoon_db
+      MYSQL_USER: bluemoon_user
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --require-secure-transport=ON
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 --ssl-mode=REQUIRED -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -N -e "SELECT 1" >/dev/null'
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  backend:
+    profiles: [backend]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8443:8443"
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      SERVER_PORT: '8443'
+      DB_HOST: mysql
+      DB_PORT: '3306'
+      DB_NAME: bluemoon_db
+      DB_USERNAME: bluemoon_user
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+      BOOTSTRAP_ADMIN_USERNAME: admin
+      BOOTSTRAP_ADMIN_PASSWORD: "${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD}"
+      NATIONAL_ID_AES_KEY: "${NATIONAL_ID_AES_KEY:?Set NATIONAL_ID_AES_KEY}"
+      NATIONAL_ID_HMAC_KEY: "${NATIONAL_ID_HMAC_KEY:?Set NATIONAL_ID_HMAC_KEY}"
+      SERVER_TLS_KEYSTORE: file:/run/bluemoon-tls/backend.p12
+      SERVER_TLS_KEYSTORE_PASSWORD: "${SERVER_TLS_KEYSTORE_PASSWORD:?Set SERVER_TLS_KEYSTORE_PASSWORD}"
+      DB_TLS_TRUSTSTORE_URL: file:/run/bluemoon-tls/mysql-truststore.p12
+      DB_TLS_TRUSTSTORE_PASSWORD: "${DB_TLS_TRUSTSTORE_PASSWORD:?Set DB_TLS_TRUSTSTORE_PASSWORD}"
+    volumes:
+      - type: bind
+        source: ./production-tls/backend
+        target: /run/bluemoon-tls
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  mysql_data:

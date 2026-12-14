@@ -1,0 +1,10 @@
+target/
+.git/
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+*.p12
+*.jks
+*.key
