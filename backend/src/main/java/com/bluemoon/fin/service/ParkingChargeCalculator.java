@@ -22,13 +22,15 @@ public class ParkingChargeCalculator {
     private final BillableVehicleProvider provider;
     private final FeePolicyRepository policies;
 
-    public Map<Long, List<BillableVehicle>> vehiclesByUnit(LocalDate cutoff) {
+    public Map<Long, List<BillableVehicle>> vehiclesByUnit(FeeType feeType, LocalDate cutoff) {
         List<BillableVehicle> rows = provider.findBillableVehicles(cutoff);
         Set<Long> seen = new HashSet<>();
         for (var v : rows) {
             if (!seen.add(v.vehicleId())) throw new IllegalStateException("Duplicate billable vehicle " + v.vehicleId());
         }
-        return rows.stream().collect(Collectors.groupingBy(BillableVehicle::unitId));
+        String type = ParkingChargeSupport.vehicleTypeOf(feeType.getCode());
+        return rows.stream().filter(v -> type == null || type.equalsIgnoreCase(v.vehicleTypeCode()))
+                .collect(Collectors.groupingBy(BillableVehicle::unitId));
     }
 
     public HouseholdCharge build(CollectionPeriod period, FeeType type, ActiveHouseholdInfo hh,

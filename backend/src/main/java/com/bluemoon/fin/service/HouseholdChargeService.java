@@ -7,7 +7,6 @@ import com.bluemoon.common.audit.AuditTargetType;
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.common.integration.HouseholdQueryService;
 import com.bluemoon.common.integration.BillableVehicleProvider.BillableVehicle;
-import com.bluemoon.fin.dto.ParkingChargeLineResponse;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.springframework.transaction.annotation.Isolation;
@@ -48,6 +47,7 @@ public class HouseholdChargeService {
     private final HouseholdQueryService householdQueryService;
     private final AuditLogger auditLogger;
     private final ParkingChargeCalculator parkingCalculator;
+    private final ParkingChargeSupport parkingChargeSupport;
     private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
@@ -59,7 +59,7 @@ public class HouseholdChargeService {
 
         boolean parking = feeType.getCategory() == FeeCategory.PARKING;
         Map<Long, List<BillableVehicle>> vehicles = parking
-                ? parkingCalculator.vehiclesByUnit(period.getStartDate()) : Map.of();
+                ? parkingCalculator.vehiclesByUnit(feeType, period.getStartDate()) : Map.of();
         Map<Long, HouseholdCharge> existingParking = parking
                 ? householdChargeRepository.findByCollectionPeriodIdAndStatusNot(period.getId(), ChargeStatus.CANCELLED)
                     .stream().collect(Collectors.toMap(HouseholdCharge::getHouseholdId, c -> c))
@@ -99,7 +99,7 @@ public class HouseholdChargeService {
                     .unitPriceSnapshot(draft.getUnitPriceSnapshot())
                     .areaM2Snapshot(draft.getAreaM2Snapshot())
                     .quantitySnapshot(draft.getQuantitySnapshot())
-                    .parkingItems(ParkingChargeLineResponse.from(draft.getParkingItems()))
+                    .parkingItems(parking ? parkingChargeSupport.readItems(draft) : List.of())
                     .amountDue(draft.getAmountDue())
                     .alreadyExists(exists)
                     .build());
@@ -129,7 +129,7 @@ public class HouseholdChargeService {
         boolean parking = feeType.getCategory() == FeeCategory.PARKING;
         if (parking) lockParkingGeneration(period, feeType);
         Map<Long, List<BillableVehicle>> vehicles = parking
-                ? parkingCalculator.vehiclesByUnit(period.getStartDate()) : Map.of();
+                ? parkingCalculator.vehiclesByUnit(feeType, period.getStartDate()) : Map.of();
         List<HouseholdQueryService.ActiveHouseholdInfo> activeHouseholds =
                 householdQueryService.findAllActiveHouseholds(period.getStartDate());
 
@@ -154,7 +154,8 @@ public class HouseholdChargeService {
             HouseholdCharge charge = parking
                     ? parkingCalculator.build(period, feeType, hh, actorUsername, unitVehicles)
                     : buildChargeWithSnapshot(period, feeType, hh, actorUsername);
-            householdChargeRepository.save(charge);
+            HouseholdCharge saved = householdChargeRepository.save(charge);
+            if (parking) parkingChargeSupport.saveItems(saved.getId(), charge.getParkingItems());
             generatedCount++;
             totalAmount = totalAmount.add(charge.getAmountDue());
         }
@@ -241,7 +242,7 @@ public class HouseholdChargeService {
         // the old charge is not cancelled by a failed regeneration.
         HouseholdCharge parkingReplacement = parking
                 ? parkingCalculator.build(period, feeType, activeHousehold, actorUsername,
-                    parkingCalculator.vehiclesByUnit(period.getStartDate())
+                    parkingCalculator.vehiclesByUnit(feeType, period.getStartDate())
                         .getOrDefault(activeHousehold.unitId(), List.of()))
                 : null;
 
@@ -252,7 +253,10 @@ public class HouseholdChargeService {
         HouseholdCharge regenerated = parking ? parkingReplacement
                 : buildChargeWithSnapshot(period, feeType, activeHousehold, actorUsername);
         HouseholdCharge saved = householdChargeRepository.save(regenerated);
-        if (parking) householdChargeRepository.flush();
+        if (parking) {
+            parkingChargeSupport.saveItems(saved.getId(), regenerated.getParkingItems());
+            householdChargeRepository.flush();
+        }
 
         auditLogger.log(AuditLogRequest.builder()
                 .actorId(actorId)
@@ -454,7 +458,8 @@ public class HouseholdChargeService {
                 .unitPriceSnapshot(hc.getUnitPriceSnapshot())
                 .areaM2Snapshot(hc.getAreaM2Snapshot())
                 .quantitySnapshot(hc.getQuantitySnapshot())
-                .parkingItems(ParkingChargeLineResponse.from(hc.getParkingItems()))
+                .parkingItems(hc.getCalculationMethod() == CalculationMethod.PER_VEHICLE
+                        ? parkingChargeSupport.readItems(hc) : List.of())
                 .amountDue(hc.getAmountDue())
                 .amountPaid(hc.getAmountPaid())
                 .overpaidAmount(hc.getOverpaidAmount())

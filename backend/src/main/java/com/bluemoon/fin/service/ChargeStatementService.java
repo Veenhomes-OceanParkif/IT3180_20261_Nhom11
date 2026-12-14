@@ -12,6 +12,8 @@ import com.bluemoon.fin.dto.ChargeStatementResponse.HouseholdStatement;
 import com.bluemoon.fin.dto.ChargeStatementResponse.Line;
 import com.bluemoon.fin.dto.ParkingChargeLineResponse;
 import com.bluemoon.fin.entity.CalculationMethod;
+import com.bluemoon.fin.entity.ChargeItem;
+import com.bluemoon.fin.repository.ChargeItemRepository;
 import com.bluemoon.fin.entity.ChargeStatus;
 import com.bluemoon.fin.entity.CollectionPeriod;
 import com.bluemoon.fin.entity.FeeType;
@@ -54,6 +56,7 @@ public class ChargeStatementService {
     private final CollectionPeriodRepository collectionPeriodRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final AuditLogger auditLogger;
+    private final ChargeItemRepository chargeItemRepository;
 
     // ------------------------------------------------------------------ preview
 
@@ -93,6 +96,13 @@ public class ChargeStatementService {
         Map<Long, FeeType> feeTypes = feeTypeRepository.findAllById(feeTypeIds).stream()
                 .collect(Collectors.toMap(FeeType::getId, Function.identity()));
 
+        List<Long> parkingChargeIds = charges.stream()
+                .filter(c -> c.getCalculationMethod() == CalculationMethod.PER_VEHICLE)
+                .map(HouseholdCharge::getId).toList();
+        Map<Long, List<ChargeItem>> storedItems = parkingChargeIds.isEmpty() ? Map.of()
+                : chargeItemRepository.findByChargeIdInOrderByChargeIdAscPlateNumberAsc(parkingChargeIds)
+                .stream().collect(Collectors.groupingBy(ChargeItem::getChargeId));
+
         Map<Long, List<HouseholdCharge>> byHousehold = charges.stream()
                 .sorted(Comparator.comparing(HouseholdCharge::getUnitCode, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                         .thenComparing(HouseholdCharge::getId))
@@ -107,14 +117,16 @@ public class ChargeStatementService {
             for (HouseholdCharge c : group) {
                 FeeType ft = feeTypes.get(c.getFeeTypeId());
                 List<ParkingChargeLineResponse> parkingItems = c.getCalculationMethod() == CalculationMethod.PER_VEHICLE
-                        ? ParkingChargeLineResponse.from(c.getParkingItems()).stream()
-                            .sorted(Comparator.comparing(ParkingChargeLineResponse::vehicleId)).toList()
+                        ? ParkingChargeLineResponse.fromStored(storedItems.getOrDefault(c.getId(), List.of()))
                         : List.of();
                 lines.add(Line.builder()
                         .chargeId(c.getId())
                         .feeTypeName(ft != null ? ft.getName() : "Khoản thu #" + c.getFeeTypeId())
-                        .formula(formula(c))
+                        .formula(formula(c, parkingItems))
                         .parkingItems(parkingItems)
+                        .items(storedItems.getOrDefault(c.getId(), List.of()).stream()
+                                .map(i -> new ChargeStatementResponse.VehicleItem(i.getPlateNumber(),
+                                        i.getVehicleTypeCode(), i.getUnitPriceSnapshot(), i.getAmount())).toList())
                         .parkingDetailsUnavailable(c.getCalculationMethod() == CalculationMethod.PER_VEHICLE
                                 && parkingItems.isEmpty())
                         .amountDue(c.getAmountDue())
@@ -370,13 +382,18 @@ public class ChargeStatementService {
 
     /** Công thức hiển thị từ snapshot (BR-FIN-002, BR-FIN-005). */
     static String formula(HouseholdCharge c) {
+        return formula(c, ParkingChargeLineResponse.from(c.getParkingItems()));
+    }
+
+    static String formula(HouseholdCharge c, List<ParkingChargeLineResponse> items) {
         BigDecimal price = c.getUnitPriceSnapshot();
         return switch (c.getCalculationMethod()) {
             case PER_AREA -> decimal2(c.getAreaM2Snapshot()) + " m² × " + money(price) + " = " + money(c.getAmountDue());
             case FIXED_PER_HOUSEHOLD -> "Cố định " + money(price) + " / hộ";
-            case PER_VEHICLE -> c.getParkingItems() != null && !c.getParkingItems().isEmpty()
-                    ? quantity(c.getQuantitySnapshot()) + " xe (tổng phí theo từng xe) = " + money(c.getAmountDue())
-                    : "Phí gửi xe (snapshot tổng): " + money(c.getAmountDue());
+            case PER_VEHICLE -> items.isEmpty() ? "Phí gửi xe (snapshot tổng): " + money(c.getAmountDue())
+                    : items.stream().allMatch(i -> i.unitPriceSnapshot().compareTo(price) == 0)
+                    ? quantity(c.getQuantitySnapshot()) + " xe × " + money(price) + " = " + money(c.getAmountDue())
+                    : quantity(c.getQuantitySnapshot()) + " xe (tổng phí theo từng xe) = " + money(c.getAmountDue());
             case MANUAL_AMOUNT -> "Nhập tay: " + money(c.getAmountDue());
         };
     }

@@ -98,3 +98,17 @@ Lỗi: `400` kỳ chưa sinh nghĩa vụ (cần UC-FIN-004) hoặc phạm vi kh�
 | `mode` | Không | `NOTICE` (mặc định, mỗi hộ một trang thông báo) hoặc `SUMMARY` (bảng kê tổng hợp toàn kỳ). Excel luôn là bảng tổng hợp |
 
 Trả về tệp nhị phân (`application/pdf` hoặc `.xlsx`) kèm `Content-Disposition`. Mỗi lần xuất ghi Audit Log `FIN_STATEMENT_EXPORTED` (BR-REP-002).
+
+## 7. Phí gửi xe theo từng phương tiện (UC-FIN-004 LC1, UC-PRK-004)
+
+Khoản thu có phương thức `PER_VEHICLE` lấy số xe từ phân hệ PRK qua interface `BillableVehicleProvider` (chỉ đọc). Xe đủ điều kiện (BR-PRK-004): `ACTIVE`, có đăng ký `APPROVED` hiệu lực tại **ngày bắt đầu kỳ** (ngày chốt), thuộc căn hộ có hộ `ACTIVE`. Số phải thu = số xe đủ điều kiện × đơn giá; mỗi xe tạo một dòng `charge_items` (biển số, loại xe, đơn giá snapshot) nên không đổi khi dữ liệu xe thay đổi sau đó (BR-FIN-005).
+
+**Quy ước mã khoản thu** (vì mỗi Fee Policy chỉ có một đơn giá, xe máy và ô tô có giá khác nhau – BR-PRK-006):
+
+| Mã loại khoản thu | Xe được tính |
+| :--- | :--- |
+| `PRK` | Mọi loại xe (cùng một đơn giá) |
+| `PRK_MOTORBIKE` | Chỉ xe máy (ví dụ 70.000 đ/xe/tháng) |
+| `PRK_CAR` | Chỉ ô tô (ví dụ 1.200.000 đ/xe/tháng) |
+
+Để thu phí xe máy và ô tô: tạo hai loại khoản thu `PRK_MOTORBIKE`, `PRK_CAR` (nhóm PARKING), mỗi loại một Fee Policy `PER_VEHICLE` với đơn giá riêng, rồi tạo kỳ thu và sinh nghĩa vụ cho từng loại. Bảng kê/thông báo (UC-FIN-008) hiển thị chi tiết từng biển số dưới dòng phí gửi xe (`lines[].items[]` trong API xem trước; dòng phụ trong PDF và Excel).

@@ -57,6 +57,7 @@ class ParkingStatementIntegrationTest {
     @Autowired FeePolicyRepository policies;
     @Autowired CollectionPeriodRepository periods;
     @Autowired HouseholdChargeRepository charges;
+    @Autowired com.bluemoon.fin.service.ParkingChargeSupport parkingChargeSupport;
     @MockBean AuditLogger auditLogger;
 
     private String accountant, admin, rm;
@@ -111,12 +112,14 @@ class ParkingStatementIntegrationTest {
 
     private HouseholdCharge addCharge(Long feeId, Long hh, String unit, String due, String paid,
                                       ChargeStatus status, List<ParkingChargeItem> items) {
-        return charges.save(HouseholdCharge.builder().collectionPeriodId(periodId).feeTypeId(feeId)
+        HouseholdCharge saved = charges.save(HouseholdCharge.builder().collectionPeriodId(periodId).feeTypeId(feeId)
                 .householdId(hh).householdCode("HH-"+unit).unitId(hh+500).unitCode(unit).unitType("APARTMENT")
                 .calculationMethod(CalculationMethod.PER_VEHICLE).unitPriceSnapshot(BigDecimal.ZERO)
                 .quantitySnapshot(BigDecimal.valueOf(items.size())).parkingItems(new ArrayList<>(items))
                 .amountDue(new BigDecimal(due)).amountPaid(new BigDecimal(paid))
                 .overpaidAmount(BigDecimal.ZERO).status(status).createdBy("accountant").build());
+        parkingChargeSupport.saveItems(saved.getId(), items);
+        return saved;
     }
 
     @Test

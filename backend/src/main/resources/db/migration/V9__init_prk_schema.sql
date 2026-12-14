@@ -1,5 +1,5 @@
 -- PRK schema: vehicle management plus existing mapped registration/card entities.
--- MySQL 8 / Flyway. V1-V7 remain unchanged.
+-- MySQL 8 / Flyway. V1-V8 remain unchanged.
 CREATE TABLE prk_vehicles (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     unit_id BIGINT NOT NULL,

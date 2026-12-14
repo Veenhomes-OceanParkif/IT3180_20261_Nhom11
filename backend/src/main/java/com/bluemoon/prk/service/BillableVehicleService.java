@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class BillableVehicleProviderImpl implements BillableVehicleProvider {
+public class BillableVehicleService implements BillableVehicleProvider {
 
     private final BillableVehicleRepository repository;
     private final HouseholdQueryService householdQueryService;

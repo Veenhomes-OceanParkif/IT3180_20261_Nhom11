@@ -66,9 +66,23 @@ public class ChargeStatementResponse {
         private List<ParkingChargeLineResponse> parkingItems = List.of();
         /** True for pre-Phase-6 PER_VEHICLE charges without vehicle snapshots. */
         private boolean parkingDetailsUnavailable;
+        /** Compatibility with FIN-008 clients; same stored snapshots as parkingItems. */
+        @Builder.Default
+        private List<VehicleItem> items = List.of();
         private BigDecimal amountDue;
         private BigDecimal amountPaid;
         private BigDecimal remaining;
         private String status;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class VehicleItem {
+        private String plateNumber;
+        private String vehicleTypeCode;
+        private BigDecimal unitPrice;
+        private BigDecimal amount;
     }
 }

@@ -63,9 +63,7 @@ public class HouseholdCharge {
     private BigDecimal quantitySnapshot;
 
     /** FIN-owned immutable-at-business-level vehicle price snapshots. */
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "parking_charge_items", joinColumns = @JoinColumn(name = "charge_id"))
-    @OrderBy("vehicleId ASC")
+    @Transient
     @Builder.Default
     private List<ParkingChargeItem> parkingItems = new ArrayList<>();
 

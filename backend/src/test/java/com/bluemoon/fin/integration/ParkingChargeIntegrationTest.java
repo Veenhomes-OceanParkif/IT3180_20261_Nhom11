@@ -53,6 +53,7 @@ class ParkingChargeIntegrationTest {
     @Autowired FeePolicyRepository policies;
     @Autowired CollectionPeriodRepository periods;
     @Autowired HouseholdChargeRepository charges;
+    @Autowired com.bluemoon.fin.repository.ChargeItemRepository chargeItems;
     @Autowired FeePolicyService policyService;
     @Autowired HouseholdChargeService chargeService;
     // PRK provider was verified against real PRK/HOM data in Phase 5.
@@ -126,6 +127,11 @@ class ParkingChargeIntegrationTest {
                 .containsExactly("59A112345","30A67890");
         assertThat(charge.getParkingItems().getFirst().amountDue()).isEqualByComparingTo("70000");
         assertThat(charge.getParkingItems().getLast().amountDue()).isEqualByComparingTo("1200000");
+        var stored = chargeItems.findByChargeIdOrderByPlateNumberAsc(charge.getId());
+        assertThat(stored).hasSize(2);
+        assertThat(stored).extracting(com.bluemoon.fin.entity.ChargeItem::getAmount)
+                .containsExactlyInAnyOrder(new BigDecimal("70000.00"), new BigDecimal("1200000.00"));
+        assertThat(stored).allSatisfy(i -> assertThat(i.getFeePolicyId()).isNotNull());
     }
 
     @Test

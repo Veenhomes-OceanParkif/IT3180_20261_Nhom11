@@ -23,4 +23,10 @@ public interface BillableVehicleProvider {
      * A null cutoff is invalid. No qualifying vehicles means an empty list.
      */
     List<BillableVehicle> findBillableVehicles(LocalDate cutoffDate);
+
+    /** Same historical eligibility rules, scoped to one apartment. */
+    default List<BillableVehicle> findBillableVehiclesOfUnit(Long unitId, LocalDate cutoffDate) {
+        return findBillableVehicles(cutoffDate).stream()
+                .filter(v -> java.util.Objects.equals(unitId, v.unitId())).toList();
+    }
 }
