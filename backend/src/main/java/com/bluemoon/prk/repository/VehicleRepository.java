@@ -18,6 +18,18 @@ import java.util.Optional;
  */
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
+    // Combined optional filters, including normalized partial plate.
+    @Query("""
+            select v from Vehicle v
+            where (:unitId is null or v.unitId = :unitId)
+              and (:status is null or v.status = :status)
+              and (:plate is null or upper(v.plateNumber) like concat('%', :plate, '%'))
+            """)
+    Page<Vehicle> search(@Param("unitId") Long unitId,
+                         @Param("status") VehicleStatus status,
+                         @Param("plate") String plate,
+                         Pageable pageable);
+
     // EN: List vehicles belonging to an apartment, with pagination.
     // VI: Liệt kê phương tiện của một căn hộ, có phân trang.
     Page<Vehicle> findByUnitId(Long unitId, Pageable pageable);

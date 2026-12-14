@@ -42,6 +42,11 @@ public class FeePolicy {
     @Column(name = "unit_type", length = 20)
     private ApplicableUnitType unitType;
 
+    /** Null = uniform price for all vehicle types (legacy policy). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type_code", length = 30)
+    private ParkingVehicleType vehicleTypeCode;
+
     @Column(name = "effective_from", nullable = false)
     private LocalDate effectiveFrom;
 

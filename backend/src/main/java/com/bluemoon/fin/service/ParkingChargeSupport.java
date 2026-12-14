@@ -5,12 +5,11 @@ import com.bluemoon.common.integration.BillableVehicleProvider.BillableVehicle;
 import com.bluemoon.fin.entity.ChargeItem;
 import com.bluemoon.fin.entity.FeeType;
 import com.bluemoon.fin.entity.HouseholdCharge;
+import com.bluemoon.fin.entity.ParkingChargeItem;
 import com.bluemoon.fin.repository.ChargeItemRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,10 +19,9 @@ import java.util.Locale;
  * Hỗ trợ khoản thu PER_VEHICLE (phí gửi xe, UC-FIN-004 LC1): lấy xe đủ điều kiện từ PRK qua
  * {@link BillableVehicleProvider} và tạo các dòng chi tiết theo từng biển số.
  *
- * <p>Quy ước chọn loại xe theo mã khoản thu (vì mỗi Fee Policy chỉ có một đơn giá):
- * mã {@code PRK} áp dụng cho mọi loại xe; mã {@code PRK_<LOẠI XE>} (ví dụ {@code PRK_MOTORBIKE},
- * {@code PRK_CAR}) chỉ tính xe thuộc loại đó. Nhờ vậy xe máy 70.000 đ và ô tô 1.200.000 đ (BR-PRK-006)
- * được cấu hình bằng hai loại khoản thu, mỗi loại một Fee Policy.</p>
+ * <p>PRK áp dụng mọi loại xe; PRK_&lt;LOẠI XE&gt; giới hạn theo loại xe.
+ * Đơn giá riêng được chọn bởi ParkingChargeCalculator; lưu chính xác dòng snapshot đã tính,
+ * không truy vấn lại dữ liệu phương tiện tại thời điểm lưu.</p>
  */
 @Component
 @RequiredArgsConstructor
@@ -44,22 +42,26 @@ public class ParkingChargeSupport {
         return out;
     }
 
-    /** Tạo dòng chi tiết theo biển số cho charge vừa lưu. */
-    public List<ChargeItem> saveItems(HouseholdCharge charge, FeeType feeType, LocalDate cutoff) {
-        BigDecimal price = charge.getUnitPriceSnapshot().setScale(2, RoundingMode.HALF_UP);
-        List<ChargeItem> items = new ArrayList<>();
-        for (BillableVehicle v : vehiclesFor(feeType, charge.getUnitId(), cutoff)) {
-            items.add(ChargeItem.builder()
-                    .chargeId(charge.getId())
-                    .vehicleId(v.vehicleId())
-                    .registrationId(v.registrationId())
-                    .plateNumber(v.plateNumber())
-                    .vehicleTypeCode(v.vehicleTypeCode())
-                    .unitPriceSnapshot(price)
-                    .amount(price)
-                    .build());
-        }
+    /** Persist the exact per-vehicle draft used to calculate the obligation. */
+    public List<ChargeItem> saveItems(Long chargeId, List<ParkingChargeItem> draftItems) {
+        List<ChargeItem> items = draftItems.stream()
+                .map(v -> ChargeItem.builder().chargeId(chargeId)
+                        .vehicleId(v.getVehicleId()).registrationId(v.getRegistrationId())
+                        .feePolicyId(v.getFeePolicyId()).plateNumber(v.getPlateNumber())
+                        .vehicleTypeCode(v.getVehicleTypeCode())
+                        .unitPriceSnapshot(v.getUnitPriceSnapshot()).amount(v.getAmountDue())
+                        .build()).toList();
         return items.isEmpty() ? items : chargeItemRepository.saveAll(items);
+    }
+
+    /** Read immutable persisted snapshots, including older FIN V8 rows. */
+    public List<com.bluemoon.fin.dto.ParkingChargeLineResponse> readItems(HouseholdCharge charge) {
+        if (charge.getCalculationMethod() != com.bluemoon.fin.entity.CalculationMethod.PER_VEHICLE)
+            return List.of();
+        if (charge.getId() == null)
+            return com.bluemoon.fin.dto.ParkingChargeLineResponse.from(charge.getParkingItems());
+        return com.bluemoon.fin.dto.ParkingChargeLineResponse.fromStored(
+                chargeItemRepository.findByChargeIdOrderByPlateNumberAsc(charge.getId()));
     }
 
     /** "PRK_MOTORBIKE" → "MOTORBIKE"; "PRK" hoặc mã khác → null (mọi loại xe). */

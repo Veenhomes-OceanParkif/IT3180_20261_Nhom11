@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -35,6 +36,7 @@ public class HouseholdChargeResponse {
     private BigDecimal unitPriceSnapshot;
     private BigDecimal areaM2Snapshot;
     private BigDecimal quantitySnapshot;
+    private List<ParkingChargeLineResponse> parkingItems;
     private BigDecimal amountDue;
     private BigDecimal amountPaid;
     private BigDecimal overpaidAmount;

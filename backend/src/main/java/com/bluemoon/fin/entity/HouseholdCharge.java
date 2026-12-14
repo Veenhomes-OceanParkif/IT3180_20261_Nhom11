@@ -5,6 +5,8 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Nghĩa vụ thu của một hộ gia đình trong kỳ thu kèm snapshot chính sách (UC-FIN-004, WBS 3.2.4).
@@ -59,6 +61,11 @@ public class HouseholdCharge {
 
     @Column(name = "quantity_snapshot", precision = 10, scale = 2)
     private BigDecimal quantitySnapshot;
+
+    /** FIN-owned immutable-at-business-level vehicle price snapshots. */
+    @Transient
+    @Builder.Default
+    private List<ParkingChargeItem> parkingItems = new ArrayList<>();
 
     @Column(name = "amount_due", nullable = false, precision = 15, scale = 2)
     private BigDecimal amountDue;

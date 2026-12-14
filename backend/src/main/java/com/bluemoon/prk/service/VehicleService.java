@@ -6,6 +6,8 @@ import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.common.integration.HouseholdQueryService;
 import com.bluemoon.prk.dto.PrkStatusHistoryResponse;
 import com.bluemoon.prk.dto.VehicleCreateRequest;
+import com.bluemoon.prk.dto.VehicleDetailsHistoryResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.bluemoon.prk.dto.VehicleResponse;
 import com.bluemoon.prk.dto.VehicleStatusChangeRequest;
 import com.bluemoon.prk.dto.VehicleUpdateRequest;
@@ -64,6 +66,7 @@ public class VehicleService {
     private final PrkStatusHistoryRepository statusHistoryRepository;
     private final HouseholdQueryService householdQueryService;
     private final AuditLogger auditLogger;
+    private final PrkServiceSupport support;
 
     /**
      * EN: Create an INACTIVE vehicle and its initial history.
@@ -130,7 +133,7 @@ public class VehicleService {
         // VI: Quy ước trạng thái ban đầu; phê duyệt sẽ kích hoạt xe.
         vehicle.setStatus(VehicleStatus.INACTIVE);
 
-        Vehicle saved = vehicleRepository.saveAndFlush(vehicle);
+        Vehicle saved = saveVehicle(vehicle);
 
         saveDetailsHistory(
                 saved, today, actorId, actorUsername, "Tạo phương tiện"
@@ -245,7 +248,7 @@ public class VehicleService {
          * VI: Flush trước khi trả kết quả để response chứa
          *     phiên bản khóa lạc quan đã cập nhật.
          */
-        Vehicle saved = vehicleRepository.saveAndFlush(vehicle);
+        Vehicle saved = saveVehicle(vehicle);
 
         saveDetailsHistory(
                 saved,
@@ -270,11 +273,11 @@ public class VehicleService {
 
     /**
      * EN: Deactivate an existing ACTIVE vehicle.
-     *     Does not delete the vehicle, registration or cards.
+     *     Does not delete the vehicle, registration or cards; issued cards are disabled.
      *     Does not expose a shortcut for activation.
      *
      * VI: Ngừng hoạt động một phương tiện ACTIVE.
-     *     Không xóa xe, đăng ký hoặc thẻ.
+     *     Không xóa xe, đăng ký hoặc thẻ; vô hiệu hóa thẻ đã cấp.
      *     Không cung cấp đường tắt để kích hoạt xe.
      */
     @Transactional
@@ -319,7 +322,7 @@ public class VehicleService {
         VehicleStatus previousStatus = vehicle.getStatus();
 
         vehicle.setStatus(VehicleStatus.INACTIVE);
-        Vehicle saved = vehicleRepository.saveAndFlush(vehicle);
+        Vehicle saved = saveVehicle(vehicle);
 
         saveStatusHistory(
                 saved.getId(),
@@ -330,6 +333,9 @@ public class VehicleService {
                 actorId,
                 actorUsername
         );
+
+        support.disableIssuedCards(saved.getId(), "Phương tiện ngừng hoạt động",
+                actorId, actorUsername, actorRole, clientIp);
 
         writeAudit(
                 "VEHICLE_DEACTIVATED",
@@ -360,9 +366,9 @@ public class VehicleService {
 
     /*
      * EN: These listing methods use the existing repository methods.
-     *     Combined filtering requires a dedicated repository query.
+     *     Combined filtering is available through searchVehicles below.
      * VI: Các hàm liệt kê dùng phương thức repository hiện có.
-     *     Lọc kết hợp cần bổ sung truy vấn repository riêng.
+     *     Lọc kết hợp sử dụng searchVehicles bên dưới.
      */
     public Page<VehicleResponse> listVehicles(Pageable pageable) {
         return vehicleRepository.findAll(pageable)
@@ -437,6 +443,40 @@ public class VehicleService {
                         pageable
                 )
                 .map(this::toHistoryResponse);
+    }
+
+    /** Combined search required by UC-PRK-001; all filters are optional. */
+    public Page<VehicleResponse> searchVehicles(Long unitId, VehicleStatus status,
+                                                String plate, Pageable pageable) {
+        if (unitId != null) requireUnit(unitId);
+        String normalized = plate == null || plate.isBlank() ? null : normalizePlate(plate);
+        return vehicleRepository.search(unitId, status, normalized, pageable).map(this::toResponse);
+    }
+
+    public Page<VehicleDetailsHistoryResponse> getVehicleDetailsHistory(Long vehicleId, Pageable pageable) {
+        getVehicle(vehicleId);
+        return detailsHistoryRepository.findByVehicleIdOrderByEffectiveOnDescIdDesc(vehicleId, pageable)
+                .map(h -> VehicleDetailsHistoryResponse.builder()
+                        .id(h.getId()).vehicleId(h.getVehicleId()).unitId(h.getUnitId())
+                        .plateNumber(h.getPlateNumber()).vehicleTypeCode(h.getVehicleTypeCode())
+                        .brand(h.getBrand()).color(h.getColor()).effectiveOn(h.getEffectiveOn())
+                        .recordedAt(h.getRecordedAt()).changedBy(h.getChangedBy())
+                        .changedByUsername(h.getChangedByUsername()).reason(h.getReason()).build());
+    }
+
+    private Vehicle saveVehicle(Vehicle vehicle) {
+        try {
+            return vehicleRepository.saveAndFlush(vehicle);
+        } catch (DataIntegrityViolationException ex) {
+            // Only translate the active-plate constraint; other DB failures propagate.
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause.getMessage() != null &&
+                        cause.getMessage().toLowerCase(Locale.ROOT).contains("uk_prk_active_plate")) {
+                    throw BlueMoonException.conflict("Biển số đã được một phương tiện ACTIVE khác sử dụng");
+                }
+            }
+            throw ex;
+        }
     }
 
     private Vehicle requireVehicleForUpdate(Long vehicleId) {

@@ -32,6 +32,9 @@ public class ChargeItem {
     @Column(name = "registration_id")
     private Long registrationId;
 
+    @Column(name = "fee_policy_id")
+    private Long feePolicyId;
+
     @Column(name = "plate_number", nullable = false, length = 20)
     private String plateNumber;
 

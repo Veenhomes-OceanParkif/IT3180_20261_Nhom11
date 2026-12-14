@@ -17,5 +17,6 @@ public class GenerateChargesResponse {
     private int totalActiveHouseholds;
     private int generatedCount;
     private int skippedExistingCount;
+    private int skippedNoVehicleCount;
     private BigDecimal totalAmountDue;
 }

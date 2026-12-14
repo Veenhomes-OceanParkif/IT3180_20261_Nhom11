@@ -23,6 +23,7 @@ public class UnifiedSearchView extends BorderPane {
     private final Session session;
     private final Consumer<String> navigateToTab;
     private final VBox resultContainer = new VBox(12);
+    private long searchSequence;
 
     public UnifiedSearchView(Session session, Consumer<String> navigateToTab) {
         this.session = session;
@@ -62,7 +63,16 @@ public class UnifiedSearchView extends BorderPane {
             Ui.error("Vui lòng nhập mã căn hộ hoặc số CCCD/CMND cần tra cứu");
             return;
         }
-        Ui.async(() -> session.api().get("/api/v1/rep/unified-search", Map.of("query", q)), this::renderResult);
+        long request = ++searchSequence;
+        resultContainer.getChildren().setAll(new Label("Đang tra cứu…"));
+        Ui.async(() -> session.api().get("/api/v1/rep/unified-search", Map.of("query", q)), data -> {
+            if (request == searchSequence) renderResult(data);
+        }, error -> {
+            if (request == searchSequence) {
+                resultContainer.getChildren().setAll(new Label("Không tải được kết quả. Vui lòng tra cứu lại."));
+                Ui.error(error.fullMessage());
+            }
+        });
     }
 
     private void renderResult(JsonNode data) {
@@ -158,9 +168,9 @@ public class UnifiedSearchView extends BorderPane {
     private TitledPane buildFinanceBox(JsonNode f) {
         VBox content = new VBox(8);
         String totals = String.format("Tổng phải thu: %s đ   |   Đã thu: %s đ   |   Còn nợ: %s đ",
-                f.path("totalAmountDue").asText("0"),
-                f.path("totalAmountPaid").asText("0"),
-                f.path("totalOutstandingDebt").asText("0"));
+                VndDisplay.format(f.path("totalAmountDue")),
+                VndDisplay.format(f.path("totalAmountPaid")),
+                VndDisplay.format(f.path("totalOutstandingDebt")));
         Label l = new Label(totals);
         l.setStyle("-fx-font-weight: bold;");
 
@@ -175,9 +185,9 @@ public class UnifiedSearchView extends BorderPane {
                 Ui.col("Kỳ thu", 110, Ui.text("periodCode")),
                 Ui.col("Mã khoản thu", 110, Ui.text("feeTypeCode")),
                 Ui.col("Tên khoản thu", 200, Ui.text("feeTypeName")),
-                Ui.col("Phải thu (đ)", 120, Ui.text("amountDue")),
-                Ui.col("Đã thu (đ)", 120, Ui.text("amountPaid")),
-                Ui.col("Còn nợ (đ)", 120, Ui.text("outstandingDebt")),
+                Ui.col("Phải thu (đ)", 120, n -> VndDisplay.format(n.path("amountDue"))),
+                Ui.col("Đã thu (đ)", 120, n -> VndDisplay.format(n.path("amountPaid"))),
+                Ui.col("Còn nợ (đ)", 120, n -> VndDisplay.format(n.path("outstandingDebt"))),
                 Ui.col("Trạng thái", 110, Ui.text("status"))
         ));
         debtTable.getItems().setAll(Ui.list(f.path("items")));
@@ -194,23 +204,35 @@ public class UnifiedSearchView extends BorderPane {
 
     private TitledPane buildParkingBox(JsonNode p) {
         VBox content = new VBox(8);
-        Label l = new Label("Số phương tiện đang hoạt động: " + p.path("activeVehicleCount").asInt(0));
+        boolean available = p.path("dataAvailable").asBoolean(false);
+        Label l = new Label(available
+                ? "Số phương tiện đang hoạt động: " + p.path("activeVehicleCount").asInt(0)
+                : "Không thể tải dữ liệu phương tiện");
         l.setStyle("-fx-font-weight: bold;");
-        content.getChildren().add(l);
+        HBox bar = new HBox(12, l);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        // Only RESIDENT_MANAGER has the PRK management tab (Phase 8).
+        if (session.canWriteHom()) {
+            Button openPrk = new Button("Mở màn hình Quản lý gửi xe");
+            openPrk.setOnAction(e -> navigateToTab.accept("Quản lý gửi xe"));
+            bar.getChildren().add(openPrk);
+        }
+        content.getChildren().add(bar);
 
         TableView<JsonNode> vehicleTable = new TableView<>();
         vehicleTable.getColumns().addAll(List.of(
+                Ui.col("ID xe", 65, Ui.text("vehicleId")),
                 Ui.col("Biển kiểm soát", 130, Ui.text("plateNumber")),
                 Ui.col("Loại xe", 120, Ui.text("vehicleType")),
                 Ui.col("Nhãn hiệu", 140, Ui.text("brand")),
                 Ui.col("Màu sơn", 100, Ui.text("color")),
                 Ui.col("Đăng ký", 120, Ui.text("registrationStatus")),
-                Ui.col("Mã thẻ xe", 130, Ui.text("cardNumber"))
+                Ui.col("Mã thẻ xe", 185, n -> n.path("cardNumber").asText("Chưa có thẻ hiệu lực"))
         ));
-        vehicleTable.getItems().setAll(Ui.list(p.path("vehicles")));
+        if (available) vehicleTable.getItems().setAll(Ui.list(p.path("vehicles")));
         vehicleTable.setPrefHeight(140);
-        vehicleTable.setPlaceholder(new Label(p.path("dataAvailable").asBoolean(true)
-                ? "Căn hộ chưa đăng ký phương tiện"
+        vehicleTable.setPlaceholder(new Label(available
+                ? "Căn hộ không có phương tiện đang hoạt động"
                 : p.path("warning").asText("Chưa có dữ liệu phương tiện")));
         content.getChildren().add(vehicleTable);
 

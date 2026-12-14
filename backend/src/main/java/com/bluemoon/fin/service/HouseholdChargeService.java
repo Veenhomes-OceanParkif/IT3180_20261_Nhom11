@@ -6,6 +6,10 @@ import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.audit.AuditTargetType;
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.common.integration.HouseholdQueryService;
+import com.bluemoon.common.integration.BillableVehicleProvider.BillableVehicle;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.transaction.annotation.Isolation;
 import com.bluemoon.fin.dto.GenerateChargesPreviewResponse;
 import com.bluemoon.fin.dto.GenerateChargesResponse;
 import com.bluemoon.fin.dto.HouseholdChargeResponse;
@@ -41,8 +45,10 @@ public class HouseholdChargeService {
     private final FeeTypeRepository feeTypeRepository;
     private final FeePolicyRepository feePolicyRepository;
     private final HouseholdQueryService householdQueryService;
-    private final ParkingChargeSupport parkingChargeSupport;
     private final AuditLogger auditLogger;
+    private final ParkingChargeCalculator parkingCalculator;
+    private final ParkingChargeSupport parkingChargeSupport;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public GenerateChargesPreviewResponse previewForPeriod(Long collectionPeriodId) {
@@ -51,16 +57,31 @@ public class HouseholdChargeService {
         List<HouseholdQueryService.ActiveHouseholdInfo> activeHouseholds =
                 householdQueryService.findAllActiveHouseholds(period.getStartDate());
 
+        boolean parking = feeType.getCategory() == FeeCategory.PARKING;
+        Map<Long, List<BillableVehicle>> vehicles = parking
+                ? parkingCalculator.vehiclesByUnit(feeType, period.getStartDate()) : Map.of();
+        Map<Long, HouseholdCharge> existingParking = parking
+                ? householdChargeRepository.findByCollectionPeriodIdAndStatusNot(period.getId(), ChargeStatus.CANCELLED)
+                    .stream().collect(Collectors.toMap(HouseholdCharge::getHouseholdId, c -> c))
+                : Map.of();
+        int noVehicle = 0;
         int toGenerate = 0;
         int skipped = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<GenerateChargesPreviewResponse.PreviewItem> items = new ArrayList<>();
 
         for (HouseholdQueryService.ActiveHouseholdInfo hh : activeHouseholds) {
-            boolean exists = householdChargeRepository.existsByCollectionPeriodIdAndHouseholdIdAndFeeTypeIdAndStatusNot(
+            HouseholdCharge existing = existingParking.get(hh.householdId());
+            boolean exists = parking ? existing != null
+                    : householdChargeRepository.existsByCollectionPeriodIdAndHouseholdIdAndFeeTypeIdAndStatusNot(
                     period.getId(), hh.householdId(), feeType.getId(), ChargeStatus.CANCELLED);
-
-            HouseholdCharge draft = buildChargeWithSnapshot(period, feeType, hh, "preview");
+            List<BillableVehicle> unitVehicles = vehicles.getOrDefault(hh.unitId(), List.of());
+            if (parking && !exists && unitVehicles.isEmpty()) {
+                noVehicle++;
+                continue;
+            }
+            HouseholdCharge draft = !parking ? buildChargeWithSnapshot(period, feeType, hh, "preview")
+                    : exists ? existing : parkingCalculator.build(period, feeType, hh, "preview", unitVehicles);
             if (exists) {
                 skipped++;
             } else {
@@ -78,6 +99,7 @@ public class HouseholdChargeService {
                     .unitPriceSnapshot(draft.getUnitPriceSnapshot())
                     .areaM2Snapshot(draft.getAreaM2Snapshot())
                     .quantitySnapshot(draft.getQuantitySnapshot())
+                    .parkingItems(parking ? parkingChargeSupport.readItems(draft) : List.of())
                     .amountDue(draft.getAmountDue())
                     .alreadyExists(exists)
                     .build());
@@ -92,20 +114,26 @@ public class HouseholdChargeService {
                 .totalActiveHouseholds(activeHouseholds.size())
                 .toGenerateCount(toGenerate)
                 .skippedExistingCount(skipped)
+                .skippedNoVehicleCount(noVehicle)
                 .totalAmountDue(totalAmount)
                 .items(items)
                 .build();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public GenerateChargesResponse generateForPeriod(Long collectionPeriodId,
                                                      Long actorId, String actorUsername, String actorRole, String clientIp) {
         CollectionPeriod period = findOpenPeriodOrThrow(collectionPeriodId);
         FeeType feeType = findFeeTypeOrThrow(period.getFeeTypeId());
 
+        boolean parking = feeType.getCategory() == FeeCategory.PARKING;
+        if (parking) lockParkingGeneration(period, feeType);
+        Map<Long, List<BillableVehicle>> vehicles = parking
+                ? parkingCalculator.vehiclesByUnit(feeType, period.getStartDate()) : Map.of();
         List<HouseholdQueryService.ActiveHouseholdInfo> activeHouseholds =
                 householdQueryService.findAllActiveHouseholds(period.getStartDate());
 
+        int noVehicle = 0;
         int generatedCount = 0;
         int skippedCount = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -118,15 +146,22 @@ public class HouseholdChargeService {
                 continue;
             }
 
-            HouseholdCharge charge = buildChargeWithSnapshot(period, feeType, hh, actorUsername);
-            householdChargeRepository.save(charge);
-            if (charge.getCalculationMethod() == CalculationMethod.PER_VEHICLE) {
-                parkingChargeSupport.saveItems(charge, feeType, period.getStartDate());   // chi tiết theo biển số
+            List<BillableVehicle> unitVehicles = vehicles.getOrDefault(hh.unitId(), List.of());
+            if (parking && unitVehicles.isEmpty()) {
+                noVehicle++;
+                continue;
             }
+            HouseholdCharge charge = parking
+                    ? parkingCalculator.build(period, feeType, hh, actorUsername, unitVehicles)
+                    : buildChargeWithSnapshot(period, feeType, hh, actorUsername);
+            HouseholdCharge saved = householdChargeRepository.save(charge);
+            if (parking) parkingChargeSupport.saveItems(saved.getId(), charge.getParkingItems());
             generatedCount++;
             totalAmount = totalAmount.add(charge.getAmountDue());
         }
 
+        // Flush before the independently committed audit logger.
+        if (parking) householdChargeRepository.flush();
         auditLogger.log(AuditLogRequest.builder()
                 .actorId(actorId)
                 .actorUsername(actorUsername)
@@ -134,8 +169,8 @@ public class HouseholdChargeService {
                 .actionType(AuditActionType.CHARGES_GENERATED)
                 .targetType(AuditTargetType.COLLECTION_PERIOD)
                 .targetId(String.valueOf(period.getId()))
-                .details(String.format("Sinh nghĩa vụ thu kỳ %s (%s): %d hộ mới, %d bỏ qua, tổng phải thu=%s",
-                        period.getCode(), feeType.getCode(), generatedCount, skippedCount, totalAmount.toPlainString()))
+                .details(String.format("Sinh nghĩa vụ thu kỳ %s (%s): %d hộ mới, %d đã có, %d không có xe đủ điều kiện, tổng phải thu=%s",
+                        period.getCode(), feeType.getCode(), generatedCount, skippedCount, noVehicle, totalAmount.toPlainString()))
                 .clientIp(clientIp)
                 .build());
 
@@ -145,6 +180,7 @@ public class HouseholdChargeService {
                 .totalActiveHouseholds(activeHouseholds.size())
                 .generatedCount(generatedCount)
                 .skippedExistingCount(skippedCount)
+                .skippedNoVehicleCount(noVehicle)
                 .totalAmountDue(totalAmount)
                 .build();
     }
@@ -179,7 +215,7 @@ public class HouseholdChargeService {
     /**
      * UC-FIN-004 LC3: Hủy và sinh lại nghĩa vụ thu của một hộ khi chưa có thanh toán nào.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public HouseholdChargeResponse regenerateCharge(Long chargeId, String reason,
                                                     Long actorId, String actorUsername, String actorRole, String clientIp) {
         HouseholdCharge oldCharge = findChargeOrThrow(chargeId);
@@ -188,6 +224,13 @@ public class HouseholdChargeService {
         CollectionPeriod period = findOpenPeriodOrThrow(oldCharge.getCollectionPeriodId());
         FeeType feeType = findFeeTypeOrThrow(period.getFeeTypeId());
 
+        boolean parking = feeType.getCategory() == FeeCategory.PARKING;
+        if (parking) {
+            lockParkingGeneration(period, feeType);
+            entityManager.refresh(oldCharge, LockModeType.PESSIMISTIC_WRITE);
+            validateCancelable(oldCharge);
+        }
+
         HouseholdQueryService.ActiveHouseholdInfo activeHousehold = householdQueryService
                 .findActiveHouseholdOfUnit(oldCharge.getUnitId(), period.getStartDate())
                 .filter(h -> h.householdId().equals(oldCharge.getHouseholdId()))
@@ -195,14 +238,24 @@ public class HouseholdChargeService {
                         "Hộ '" + oldCharge.getHouseholdCode() + "' không còn cư trú ACTIVE tại căn hộ '"
                                 + oldCharge.getUnitCode() + "' ở ngày chốt kỳ " + period.getStartDate()));
 
+        // Compute the replacement first. If no eligible vehicle/policy exists,
+        // the old charge is not cancelled by a failed regeneration.
+        HouseholdCharge parkingReplacement = parking
+                ? parkingCalculator.build(period, feeType, activeHousehold, actorUsername,
+                    parkingCalculator.vehiclesByUnit(feeType, period.getStartDate())
+                        .getOrDefault(activeHousehold.unitId(), List.of()))
+                : null;
+
         oldCharge.setStatus(ChargeStatus.CANCELLED);
         oldCharge.setNote(reason != null && !reason.isBlank() ? "Hủy để sinh lại: " + reason.trim() : "Hủy để sinh lại");
         householdChargeRepository.save(oldCharge);
 
-        HouseholdCharge regenerated = buildChargeWithSnapshot(period, feeType, activeHousehold, actorUsername);
+        HouseholdCharge regenerated = parking ? parkingReplacement
+                : buildChargeWithSnapshot(period, feeType, activeHousehold, actorUsername);
         HouseholdCharge saved = householdChargeRepository.save(regenerated);
-        if (saved.getCalculationMethod() == CalculationMethod.PER_VEHICLE) {
-            parkingChargeSupport.saveItems(saved, feeType, period.getStartDate());
+        if (parking) {
+            parkingChargeSupport.saveItems(saved.getId(), regenerated.getParkingItems());
+            householdChargeRepository.flush();
         }
 
         auditLogger.log(AuditLogRequest.builder()
@@ -259,6 +312,17 @@ public class HouseholdChargeService {
                     "Chỉ có thể sinh nghĩa vụ thu khi kỳ thu ở trạng thái OPEN (hiện tại: " + period.getStatus() + ")");
         }
         return period;
+    }
+
+    /** Serialize PARKING generation/regeneration, refresh OPEN status after obtaining lock. */
+    private void lockParkingGeneration(CollectionPeriod period, FeeType feeType) {
+        entityManager.refresh(period, LockModeType.PESSIMISTIC_WRITE);
+        if (period.getStatus() != CollectionPeriodStatus.OPEN) {
+            throw BlueMoonException.badRequest("Kỳ thu phải ở trạng thái OPEN");
+        }
+        // Fee policy writes take the same fee-type lock, keeping pricing stable
+        // across all households in this generation transaction.
+        entityManager.refresh(feeType, LockModeType.PESSIMISTIC_WRITE);
     }
 
     private FeeType findFeeTypeOrThrow(Long feeTypeId) {
@@ -328,12 +392,7 @@ public class HouseholdChargeService {
                 amountDue = policy.getUnitPrice().multiply(area).setScale(2, RoundingMode.HALF_UP);
             }
             case FIXED_PER_HOUSEHOLD -> amountDue = policy.getUnitPrice().setScale(2, RoundingMode.HALF_UP);
-            case PER_VEHICLE -> {
-                // UC-FIN-004 LC1: số xe đủ điều kiện tại ngày chốt kỳ lấy từ PRK (UC-PRK-004)
-                quantity = BigDecimal.valueOf(
-                        parkingChargeSupport.vehiclesFor(feeType, hh.unitId(), period.getStartDate()).size());
-                amountDue = policy.getUnitPrice().multiply(quantity).setScale(2, RoundingMode.HALF_UP);
-            }
+            case PER_VEHICLE -> throw BlueMoonException.badRequest("PER_VEHICLE chỉ áp dụng cho khoản thu PARKING");
             case MANUAL_AMOUNT -> amountDue = period.getDefaultAmount() != null
                     ? period.getDefaultAmount().setScale(2, RoundingMode.HALF_UP)
                     : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -399,6 +458,8 @@ public class HouseholdChargeService {
                 .unitPriceSnapshot(hc.getUnitPriceSnapshot())
                 .areaM2Snapshot(hc.getAreaM2Snapshot())
                 .quantitySnapshot(hc.getQuantitySnapshot())
+                .parkingItems(hc.getCalculationMethod() == CalculationMethod.PER_VEHICLE
+                        ? parkingChargeSupport.readItems(hc) : List.of())
                 .amountDue(hc.getAmountDue())
                 .amountPaid(hc.getAmountPaid())
                 .overpaidAmount(hc.getOverpaidAmount())

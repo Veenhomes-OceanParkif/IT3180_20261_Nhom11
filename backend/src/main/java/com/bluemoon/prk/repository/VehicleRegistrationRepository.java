@@ -20,6 +20,18 @@ import java.util.Optional;
 public interface VehicleRegistrationRepository
         extends JpaRepository<VehicleRegistration, Long> {
 
+    /** Optional combined filters for the registration work queue. */
+    @Query("""
+            select r from VehicleRegistration r
+            where (:vehicleId is null or r.vehicleId = :vehicleId)
+              and (:unitId is null or r.unitId = :unitId)
+              and (:status is null or r.status = :status)
+            """)
+    Page<VehicleRegistration> search(@Param("vehicleId") Long vehicleId,
+                                     @Param("unitId") Long unitId,
+                                     @Param("status") RegistrationStatus status,
+                                     Pageable pageable);
+
     // EN: List a vehicle's registrations, newest first.
     // VI: Liệt kê đăng ký của xe, bản ghi mới nhất trước.
     Page<VehicleRegistration> findByVehicleIdOrderByCreatedAtDescIdDesc(

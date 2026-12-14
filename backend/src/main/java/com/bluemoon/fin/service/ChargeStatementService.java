@@ -6,17 +6,18 @@ import com.bluemoon.common.audit.AuditLogger;
 import com.bluemoon.common.audit.AuditTargetType;
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.common.util.SimplePdfWriter;
-import com.bluemoon.common.util.SimpleXlsxExporter;
+import com.bluemoon.common.util.StatementXlsxExporter;
 import com.bluemoon.fin.dto.ChargeStatementResponse;
 import com.bluemoon.fin.dto.ChargeStatementResponse.HouseholdStatement;
-import com.bluemoon.fin.dto.ChargeStatementResponse.VehicleItem;
 import com.bluemoon.fin.dto.ChargeStatementResponse.Line;
-import com.bluemoon.fin.entity.ChargeStatus;
+import com.bluemoon.fin.dto.ParkingChargeLineResponse;
+import com.bluemoon.fin.entity.CalculationMethod;
 import com.bluemoon.fin.entity.ChargeItem;
+import com.bluemoon.fin.repository.ChargeItemRepository;
+import com.bluemoon.fin.entity.ChargeStatus;
 import com.bluemoon.fin.entity.CollectionPeriod;
 import com.bluemoon.fin.entity.FeeType;
 import com.bluemoon.fin.entity.HouseholdCharge;
-import com.bluemoon.fin.repository.ChargeItemRepository;
 import com.bluemoon.fin.repository.CollectionPeriodRepository;
 import com.bluemoon.fin.repository.FeeTypeRepository;
 import com.bluemoon.fin.repository.HouseholdChargeRepository;
@@ -54,8 +55,8 @@ public class ChargeStatementService {
     private final HouseholdChargeRepository householdChargeRepository;
     private final CollectionPeriodRepository collectionPeriodRepository;
     private final FeeTypeRepository feeTypeRepository;
-    private final ChargeItemRepository chargeItemRepository;
     private final AuditLogger auditLogger;
+    private final ChargeItemRepository chargeItemRepository;
 
     // ------------------------------------------------------------------ preview
 
@@ -95,14 +96,12 @@ public class ChargeStatementService {
         Map<Long, FeeType> feeTypes = feeTypeRepository.findAllById(feeTypeIds).stream()
                 .collect(Collectors.toMap(FeeType::getId, Function.identity()));
 
-        // Chi tiết từng biển số của phí gửi xe (UC-FIN-008 bước 3)
-        Map<Long, List<VehicleItem>> itemsByCharge = new HashMap<>();
-        List<Long> chargeIds = charges.stream().map(HouseholdCharge::getId).toList();
-        for (ChargeItem it : chargeItemRepository.findByChargeIdInOrderByChargeIdAscPlateNumberAsc(chargeIds)) {
-            itemsByCharge.computeIfAbsent(it.getChargeId(), k -> new ArrayList<>()).add(VehicleItem.builder()
-                    .plateNumber(it.getPlateNumber()).vehicleTypeCode(it.getVehicleTypeCode())
-                    .unitPrice(it.getUnitPriceSnapshot()).amount(it.getAmount()).build());
-        }
+        List<Long> parkingChargeIds = charges.stream()
+                .filter(c -> c.getCalculationMethod() == CalculationMethod.PER_VEHICLE)
+                .map(HouseholdCharge::getId).toList();
+        Map<Long, List<ChargeItem>> storedItems = parkingChargeIds.isEmpty() ? Map.of()
+                : chargeItemRepository.findByChargeIdInOrderByChargeIdAscPlateNumberAsc(parkingChargeIds)
+                .stream().collect(Collectors.groupingBy(ChargeItem::getChargeId));
 
         Map<Long, List<HouseholdCharge>> byHousehold = charges.stream()
                 .sorted(Comparator.comparing(HouseholdCharge::getUnitCode, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
@@ -117,15 +116,23 @@ public class ChargeStatementService {
             List<Line> lines = new ArrayList<>();
             for (HouseholdCharge c : group) {
                 FeeType ft = feeTypes.get(c.getFeeTypeId());
+                List<ParkingChargeLineResponse> parkingItems = c.getCalculationMethod() == CalculationMethod.PER_VEHICLE
+                        ? ParkingChargeLineResponse.fromStored(storedItems.getOrDefault(c.getId(), List.of()))
+                        : List.of();
                 lines.add(Line.builder()
                         .chargeId(c.getId())
                         .feeTypeName(ft != null ? ft.getName() : "Khoản thu #" + c.getFeeTypeId())
-                        .formula(formula(c))
+                        .formula(formula(c, parkingItems))
+                        .parkingItems(parkingItems)
+                        .items(storedItems.getOrDefault(c.getId(), List.of()).stream()
+                                .map(i -> new ChargeStatementResponse.VehicleItem(i.getPlateNumber(),
+                                        i.getVehicleTypeCode(), i.getUnitPriceSnapshot(), i.getAmount())).toList())
+                        .parkingDetailsUnavailable(c.getCalculationMethod() == CalculationMethod.PER_VEHICLE
+                                && parkingItems.isEmpty())
                         .amountDue(c.getAmountDue())
                         .amountPaid(c.getAmountPaid())
                         .remaining(c.getRemainingAmount())
                         .status(c.getStatus().name())
-                        .items(itemsByCharge.getOrDefault(c.getId(), List.of()))
                         .build());
                 due = due.add(c.getAmountDue());
                 paid = paid.add(c.getAmountPaid());
@@ -200,7 +207,7 @@ public class ChargeStatementService {
 
     byte[] renderPdf(ChargeStatementResponse st, Mode mode) {
         SimplePdfWriter pdf = new SimplePdfWriter();
-        float[] noticeW = {28, 130, 175, 72, 55, 55};
+        float[] noticeW = {30, 110, 126, 83, 83, 83};
         boolean[] noticeR = {false, false, false, true, true, true};
         if (mode == Mode.NOTICE) {
             boolean firstPage = true;
@@ -214,6 +221,10 @@ public class ChargeStatementService {
                 pdf.paragraph("Thời gian thu: " + date(st.getStartDate()) + " – " + date(st.getEndDate())
                         + "      Hạn nộp: " + date(st.getDueDate()), 10, false, 0);
                 pdf.space(8);
+                if (hs.getLines().stream().anyMatch(ChargeStatementService::hasParkingDetail)) {
+                    pdf.paragraph("Chi tiết xe đã nằm trong khoản phải thu; không cộng thêm. Đã thu và còn nợ tính theo nghĩa vụ của hộ.", 9, false, 0);
+                    pdf.space(4);
+                }
                 pdf.row(noticeW, new String[]{"STT", "Khoản thu", "Công thức", "Phải thu", "Đã thu", "Còn nợ"},
                         noticeR, true, true, 9.5f);
                 int i = 1;
@@ -221,9 +232,13 @@ public class ChargeStatementService {
                     pdf.row(noticeW, new String[]{String.valueOf(i++), l.getFeeTypeName(), l.getFormula(),
                             money(l.getAmountDue()), money(l.getAmountPaid()), money(l.getRemaining())},
                             noticeR, false, false, 9.5f);
-                    for (VehicleItem v : l.getItems()) {   // phí gửi xe: chi tiết từng biển số
-                        pdf.row(noticeW, new String[]{"", "   • " + v.getPlateNumber() + " (" + vehicleLabel(v.getVehicleTypeCode()) + ")",
-                                money(v.getUnitPrice()) + " đ/xe", "", "", ""}, noticeR, false, false, 9f);
+                    for (ParkingChargeLineResponse item : parkingItems(l)) {
+                        pdf.row(noticeW, new String[]{"", "Chi tiết xe: " + nz(item.plateNumber()),
+                                parkingDetailFormula(item), "", "", ""}, noticeR, false, false, 8.5f);
+                    }
+                    if (l.isParkingDetailsUnavailable()) {
+                        pdf.row(noticeW, new String[]{"", "Chi tiết xe", legacyDetailNote(), "", "", ""},
+                                noticeR, false, false, 8.5f);
                     }
                 }
                 pdf.row(noticeW, new String[]{"", "TỔNG CỘNG", "", money(hs.getTotalDue()),
@@ -240,9 +255,14 @@ public class ChargeStatementService {
             pdf.paragraph(st.getCollectionPeriodName() + " (" + st.getCollectionPeriodCode() + ") – hạn nộp "
                     + date(st.getDueDate()), 11, true, 1);
             pdf.space(8);
-            float[] w = {28, 52, 72, 140, 75, 75, 73};
+            float[] w = {30, 48, 70, 118, 83, 83, 83};
             boolean[] r = {false, false, false, false, true, true, true};
             String[] head = {"STT", "Căn hộ", "Mã hộ", "Khoản thu / Công thức", "Phải thu", "Đã thu", "Còn nợ"};
+            if (st.getStatements().stream().flatMap(h -> h.getLines().stream())
+                    .anyMatch(ChargeStatementService::hasParkingDetail)) {
+                pdf.paragraph("Chi tiết xe đã nằm trong khoản phải thu; không cộng thêm. Đã thu và còn nợ tính theo nghĩa vụ của hộ.", 9, false, 0);
+                pdf.space(4);
+            }
             pdf.row(w, head, r, true, true, 9f);
             int i = 1;
             for (HouseholdStatement hs : st.getStatements()) {
@@ -250,6 +270,15 @@ public class ChargeStatementService {
                     pdf.row(w, new String[]{String.valueOf(i++), hs.getUnitCode(), hs.getHouseholdCode(),
                             l.getFeeTypeName() + ": " + l.getFormula(),
                             money(l.getAmountDue()), money(l.getAmountPaid()), money(l.getRemaining())}, r, false, false, 9f);
+                    for (ParkingChargeLineResponse item : parkingItems(l)) {
+                        pdf.row(w, new String[]{"", nz(hs.getUnitCode()), nz(hs.getHouseholdCode()),
+                                "Chi tiết xe: " + nz(item.plateNumber()) + "\n" + parkingDetailFormula(item),
+                                "", "", ""}, r, false, false, 8.5f);
+                    }
+                    if (l.isParkingDetailsUnavailable()) {
+                        pdf.row(w, new String[]{"", nz(hs.getUnitCode()), nz(hs.getHouseholdCode()),
+                                legacyDetailNote(), "", "", ""}, r, false, false, 8.5f);
+                    }
                 }
             }
             pdf.row(w, new String[]{"", "", "", "TỔNG CỘNG (" + st.getHouseholdCount() + " hộ)",
@@ -264,32 +293,83 @@ public class ChargeStatementService {
     }
 
     byte[] renderExcel(ChargeStatementResponse st) {
-        List<String> headers = List.of("Căn hộ", "Mã hộ", "Khoản thu", "Công thức", "Phải thu", "Đã thu", "Còn nợ",
-                "Trạng thái", "Hạn nộp");
+        boolean withParking = st.getStatements().stream().flatMap(h -> h.getLines().stream())
+                .anyMatch(ChargeStatementService::hasParkingDetail);
+        List<String> headers = new ArrayList<>(List.of("Căn hộ", "Mã hộ", "Khoản thu", "Công thức", "Phải thu", "Đã thu", "Còn nợ",
+                "Trạng thái", "Hạn nộp"));
+        if (withParking) {
+            headers.addAll(List.of("Mã nghĩa vụ", "Loại dòng", "Biển số", "Loại xe",
+                    "Đơn giá xe", "Phí xe (đã gồm trong phải thu)"));
+        }
         List<List<String>> rows = new ArrayList<>();
         for (HouseholdStatement hs : st.getStatements()) {
             for (Line l : hs.getLines()) {
-                rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), nz(l.getFeeTypeName()), nz(l.getFormula()),
-                        money(l.getAmountDue()), money(l.getAmountPaid()), money(l.getRemaining()),
-                        l.getStatus(), date(st.getDueDate())));
-                for (VehicleItem v : l.getItems()) {       // dòng chi tiết biển số, không có số tiền để khỏi cộng trùng
-                    rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), "  Biển số " + v.getPlateNumber(),
-                            vehicleLabel(v.getVehicleTypeCode()) + ": " + money(v.getUnitPrice()) + " đ/xe", "", "", "", "", ""));
+                List<String> parent = new ArrayList<>(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()),
+                        nz(l.getFeeTypeName()), nz(l.getFormula()), excelNumber(l.getAmountDue()), excelNumber(l.getAmountPaid()),
+                        excelNumber(l.getRemaining()), nz(l.getStatus()), date(st.getDueDate())));
+                if (withParking) {
+                    parent.addAll(List.of(String.valueOf(l.getChargeId()), "NGHĨA VỤ", "", "", "", ""));
+                }
+                rows.add(parent);
+                for (ParkingChargeLineResponse item : parkingItems(l)) {
+                    // Leave the three household money columns empty to prevent double counting.
+                    rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), nz(l.getFeeTypeName()),
+                            parkingDetailFormula(item), "", "", "", "", "",
+                            String.valueOf(l.getChargeId()), "CHI TIẾT XE", nz(item.plateNumber()),
+                            nz(item.vehicleTypeCode()), excelNumber(item.unitPriceSnapshot()), excelNumber(item.amountDue())));
+                }
+                if (l.isParkingDetailsUnavailable()) {
+                    rows.add(List.of(nz(hs.getUnitCode()), nz(hs.getHouseholdCode()), nz(l.getFeeTypeName()),
+                            legacyDetailNote(), "", "", "", "", "",
+                            String.valueOf(l.getChargeId()), "THIẾU SNAPSHOT", "", "", "", ""));
                 }
             }
         }
-        rows.add(List.of("TỔNG CỘNG", String.valueOf(st.getHouseholdCount()) + " hộ", "", "",
-                money(st.getTotalAmountDue()), money(st.getTotalAmountPaid()), money(st.getTotalRemaining()), "", ""));
-        return SimpleXlsxExporter.exportSheet("Bang ke " + st.getCollectionPeriodCode(), headers, rows);
+        List<String> total = new ArrayList<>(List.of("TỔNG CỘNG", String.valueOf(st.getHouseholdCount()) + " hộ", "", "",
+                excelNumber(st.getTotalAmountDue()), excelNumber(st.getTotalAmountPaid()), excelNumber(st.getTotalRemaining()), "", ""));
+        if (withParking) total.addAll(List.of("", "", "", "", "", ""));
+        rows.add(total);
+        if (st.getSkippedHouseholds() != null) {
+            for (String skipped : st.getSkippedHouseholds()) {
+                List<String> row = new ArrayList<>(List.of("Hộ bị bỏ qua", skipped, "", "Không có nghĩa vụ trong kỳ",
+                        "", "", "", "", ""));
+                if (withParking) row.addAll(List.of("", "", "", "", "", ""));
+                rows.add(row);
+            }
+        }
+        // Excel sheet names allow at most 31 characters and forbid certain punctuation.
+        String sheetName = "Bang ke " + st.getCollectionPeriodCode();
+        for (char forbidden : new char[]{'\\', '[', ']', '*', '/', '?', ':', '\''}) {
+            sheetName = sheetName.replace(forbidden, '_');
+        }
+        if (sheetName.length() > 31) sheetName = sheetName.substring(0, 31);
+        return StatementXlsxExporter.exportSheet(sheetName, headers, rows);
     }
 
-    private static String vehicleLabel(String code) {
-        if (code == null) return "";
-        return switch (code.toUpperCase()) {
-            case "MOTORBIKE" -> "Xe máy";
-            case "CAR" -> "Ô tô";
-            default -> code;
+    /** Excel numeric payload, locale-independent; no grouping or display rounding. */
+    private static String excelNumber(BigDecimal value) {
+        return value == null ? "0" : value.stripTrailingZeros().toPlainString();
+    }
+
+    private static List<ParkingChargeLineResponse> parkingItems(Line line) {
+        return line.getParkingItems() == null ? List.of() : line.getParkingItems();
+    }
+
+    private static boolean hasParkingDetail(Line line) {
+        return !parkingItems(line).isEmpty() || line.isParkingDetailsUnavailable();
+    }
+
+    private static String parkingDetailFormula(ParkingChargeLineResponse item) {
+        String type = switch (nz(item.vehicleTypeCode())) {
+            case "MOTORBIKE" -> "Xe máy (MOTORBIKE)";
+            case "CAR" -> "Ô tô (CAR)";
+            default -> nz(item.vehicleTypeCode());
         };
+        return type + ": 1 × " + money(item.unitPriceSnapshot()) + " = " + money(item.amountDue());
+    }
+
+    private static String legacyDetailNote() {
+        return "Không có snapshot chi tiết từng xe; giữ nguyên số tiền đã sinh.";
     }
 
     private static void header(SimplePdfWriter pdf, String title) {
@@ -302,11 +382,18 @@ public class ChargeStatementService {
 
     /** Công thức hiển thị từ snapshot (BR-FIN-002, BR-FIN-005). */
     static String formula(HouseholdCharge c) {
+        return formula(c, ParkingChargeLineResponse.from(c.getParkingItems()));
+    }
+
+    static String formula(HouseholdCharge c, List<ParkingChargeLineResponse> items) {
         BigDecimal price = c.getUnitPriceSnapshot();
         return switch (c.getCalculationMethod()) {
             case PER_AREA -> decimal2(c.getAreaM2Snapshot()) + " m² × " + money(price) + " = " + money(c.getAmountDue());
             case FIXED_PER_HOUSEHOLD -> "Cố định " + money(price) + " / hộ";
-            case PER_VEHICLE -> quantity(c.getQuantitySnapshot()) + " xe × " + money(price) + " = " + money(c.getAmountDue());
+            case PER_VEHICLE -> items.isEmpty() ? "Phí gửi xe (snapshot tổng): " + money(c.getAmountDue())
+                    : items.stream().allMatch(i -> i.unitPriceSnapshot().compareTo(price) == 0)
+                    ? quantity(c.getQuantitySnapshot()) + " xe × " + money(price) + " = " + money(c.getAmountDue())
+                    : quantity(c.getQuantitySnapshot()) + " xe (tổng phí theo từng xe) = " + money(c.getAmountDue());
             case MANUAL_AMOUNT -> "Nhập tay: " + money(c.getAmountDue());
         };
     }

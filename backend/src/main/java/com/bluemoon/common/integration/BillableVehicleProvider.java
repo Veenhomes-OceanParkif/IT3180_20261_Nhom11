@@ -4,20 +4,29 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Cổng chỉ đọc do phân hệ PRK cung cấp cho FIN: danh sách phương tiện đủ điều kiện tính phí gửi xe
- * tại ngày chốt kỳ (UC-PRK-004, FR-PRK-005, BR-PRK-004).
- * PRK không tạo nghĩa vụ thu, không nhận thanh toán (BR-PRK-001); việc đó thuộc FIN.
+ * UC-PRK-004 — read-only interface for FIN to request parking vehicles.
+ * PRK owns vehicle data; FIN owns charges, prices and payments.
  */
 public interface BillableVehicleProvider {
 
-    record BillableVehicle(Long vehicleId, Long unitId, String plateNumber, String vehicleTypeCode, Long registrationId) { }
+    record BillableVehicle(
+            Long vehicleId,
+            Long unitId,
+            String plateNumber,
+            String vehicleTypeCode,
+            Long registrationId
+    ) {}
 
     /**
-     * Xe ACTIVE có đăng ký APPROVED hiệu lực tại ngày chốt và thuộc Unit có Household ACTIVE (BR-PRK-004).
-     * Gọi lại cùng ngày chốt trả cùng kết quả (idempotent).
+     * Returns immutable results ordered by vehicle ID at the given cutoff.
+     * Registration interval: [effectiveFrom, effectiveTo).
+     * A null cutoff is invalid. No qualifying vehicles means an empty list.
      */
     List<BillableVehicle> findBillableVehicles(LocalDate cutoffDate);
 
-    /** Như trên nhưng chỉ của một căn hộ (dùng khi sinh nghĩa vụ từng hộ). */
-    List<BillableVehicle> findBillableVehiclesOfUnit(Long unitId, LocalDate cutoffDate);
+    /** Same historical eligibility rules, scoped to one apartment. */
+    default List<BillableVehicle> findBillableVehiclesOfUnit(Long unitId, LocalDate cutoffDate) {
+        return findBillableVehicles(cutoffDate).stream()
+                .filter(v -> java.util.Objects.equals(unitId, v.unitId())).toList();
+    }
 }

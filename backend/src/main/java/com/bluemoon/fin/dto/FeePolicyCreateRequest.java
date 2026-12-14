@@ -37,6 +37,8 @@ public class FeePolicyCreateRequest {
     /** Không bắt buộc; để null nếu áp dụng cho toàn bộ loại Unit. */
     private ApplicableUnitType unitType;
 
+    private com.bluemoon.fin.entity.ParkingVehicleType vehicleTypeCode;
+
     @NotNull(message = "Ngày bắt đầu hiệu lực không được để trống")
     private LocalDate effectiveFrom;
 

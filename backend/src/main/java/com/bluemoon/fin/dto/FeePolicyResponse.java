@@ -23,6 +23,7 @@ public class FeePolicyResponse {
     private BigDecimal unitPrice;
     private BillingCycle billingCycle;
     private ApplicableUnitType unitType;
+    private ParkingVehicleType vehicleTypeCode;
     private LocalDate effectiveFrom;
     private LocalDate effectiveTo;
     private boolean currentlyEffective;

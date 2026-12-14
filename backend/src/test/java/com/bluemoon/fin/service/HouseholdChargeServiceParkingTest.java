@@ -1,7 +1,10 @@
 package com.bluemoon.fin.service;
 
 import com.bluemoon.common.audit.AuditLogger;
+import com.bluemoon.common.integration.BillableVehicleProvider;
 import com.bluemoon.common.integration.BillableVehicleProvider.BillableVehicle;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 import com.bluemoon.common.integration.HouseholdQueryService;
 import com.bluemoon.fin.dto.GenerateChargesResponse;
 import com.bluemoon.fin.entity.*;
@@ -13,7 +16,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,7 +42,16 @@ class HouseholdChargeServiceParkingTest {
     @Mock HouseholdQueryService householdQueryService;
     @Mock ParkingChargeSupport parkingChargeSupport;
     @Mock AuditLogger auditLogger;
-    @InjectMocks HouseholdChargeService service;
+    @Mock BillableVehicleProvider provider;
+    @Mock EntityManager entityManager;
+    HouseholdChargeService service;
+
+    @BeforeEach
+    void setup() {
+        service = new HouseholdChargeService(householdChargeRepository, collectionPeriodRepository,
+                feeTypeRepository, feePolicyRepository, householdQueryService, auditLogger,
+                new ParkingChargeCalculator(provider, feePolicyRepository), parkingChargeSupport, entityManager);
+    }
 
     @Test
     @DisplayName("Sinh nghĩa vụ PER_VEHICLE: số phải thu = số xe đủ điều kiện × đơn giá; lưu dòng chi tiết theo biển số")
@@ -61,11 +72,13 @@ class HouseholdChargeServiceParkingTest {
                         new BigDecimal("85.50"), LocalDate.of(2025, 1, 1))));
         when(householdChargeRepository.existsByCollectionPeriodIdAndHouseholdIdAndFeeTypeIdAndStatusNot(
                 10L, 101L, 5L, ChargeStatus.CANCELLED)).thenReturn(false);
-        when(feePolicyRepository.findEffectivePolicy(5L, ApplicableUnitType.APARTMENT, START)).thenReturn(Optional.of(policy));
-        when(parkingChargeSupport.vehiclesFor(eq(fee), eq(501L), eq(START))).thenReturn(List.of(
+        when(feePolicyRepository.findEffectivePolicies(5L, ApplicableUnitType.APARTMENT, START)).thenReturn(List.of(policy));
+        when(provider.findBillableVehicles(START)).thenReturn(List.of(
                 new BillableVehicle(1L, 501L, "59A1-123.45", "MOTORBIKE", 77L),
-                new BillableVehicle(3L, 501L, "59A1-222.22", "MOTORBIKE", 79L)));
-        when(householdChargeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+                new BillableVehicle(3L, 501L, "59A1-222.22", "MOTORBIKE", 79L),
+                new BillableVehicle(4L, 501L, "30A12345", "CAR", 80L)));
+        // JPA merge can return a different managed entity without transient draft rows.
+        when(householdChargeRepository.save(any())).thenReturn(HouseholdCharge.builder().id(9L).build());
 
         GenerateChargesResponse res = service.generateForPeriod(10L, 2L, "ketoan01", "ACCOUNTANT", "127.0.0.1");
 
@@ -75,11 +88,12 @@ class HouseholdChargeServiceParkingTest {
         verify(householdChargeRepository).save(cap.capture());
         assertThat(cap.getValue().getQuantitySnapshot()).isEqualByComparingTo("2");
         assertThat(cap.getValue().getAmountDue()).isEqualByComparingTo("140000");
-        verify(parkingChargeSupport).saveItems(eq(cap.getValue()), eq(fee), eq(START));
+        verify(parkingChargeSupport).saveItems(eq(9L), eq(cap.getValue().getParkingItems()));
+        assertThat(cap.getValue().getParkingItems()).hasSize(2);
     }
 
     @Test
-    @DisplayName("Hộ không có xe đủ điều kiện → charge phí xe mức 0, không có dòng chi tiết nào")
+    @DisplayName("Hộ không có xe đủ điều kiện → bỏ qua, không tạo nghĩa vụ 0 đồng")
     void generate_perVehicle_noVehicles() {
         CollectionPeriod period = CollectionPeriod.builder().id(10L).feeTypeId(5L).code("PRK-2026-11").name("Phí xe T11")
                 .startDate(START).endDate(LocalDate.of(2026, 11, 30)).dueDate(LocalDate.of(2026, 12, 10))
@@ -96,12 +110,14 @@ class HouseholdChargeServiceParkingTest {
                         new BigDecimal("85.50"), LocalDate.of(2025, 1, 1))));
         when(householdChargeRepository.existsByCollectionPeriodIdAndHouseholdIdAndFeeTypeIdAndStatusNot(
                 anyLong(), anyLong(), anyLong(), any())).thenReturn(false);
-        when(feePolicyRepository.findEffectivePolicy(5L, ApplicableUnitType.APARTMENT, START)).thenReturn(Optional.of(policy));
-        when(parkingChargeSupport.vehiclesFor(any(), any(), any())).thenReturn(List.of());
-        when(householdChargeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(provider.findBillableVehicles(START)).thenReturn(List.of());
 
         GenerateChargesResponse res = service.generateForPeriod(10L, 2L, "ketoan01", "ACCOUNTANT", "127.0.0.1");
 
         assertThat(res.getTotalAmountDue()).isEqualByComparingTo("0");
+        assertThat(res.getGeneratedCount()).isZero();
+        assertThat(res.getSkippedNoVehicleCount()).isEqualTo(1);
+        verify(householdChargeRepository, never()).save(any());
+        verifyNoInteractions(parkingChargeSupport);
     }
 }

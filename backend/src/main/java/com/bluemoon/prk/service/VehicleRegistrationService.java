@@ -2,6 +2,9 @@ package com.bluemoon.prk.service;
 
 import com.bluemoon.common.exception.BlueMoonException;
 import com.bluemoon.prk.dto.VehicleRegistrationApproveRequest;
+import com.bluemoon.prk.dto.PrkStatusHistoryResponse;
+import com.bluemoon.prk.repository.PrkStatusHistoryRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.bluemoon.prk.dto.VehicleRegistrationCancelRequest;
 import com.bluemoon.prk.dto.VehicleRegistrationCreateRequest;
 import com.bluemoon.prk.dto.VehicleRegistrationRejectRequest;
@@ -20,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -34,6 +38,7 @@ public class VehicleRegistrationService {
     private final VehicleRegistrationRepository registrationRepository;
     private final VehicleRepository vehicleRepository;
     private final PrkServiceSupport support;
+    private final PrkStatusHistoryRepository historyRepository;
 
     @Transactional
     public VehicleRegistrationResponse createRegistration(
@@ -57,6 +62,10 @@ public class VehicleRegistrationService {
             throw BlueMoonException.conflict(
                     "Phương tiện đã có đăng ký PENDING hoặc APPROVED"
             );
+        }
+
+        if (vehicle.getStatus() != VehicleStatus.INACTIVE) {
+            throw BlueMoonException.conflict("Chỉ tiếp nhận đăng ký mới cho phương tiện INACTIVE");
         }
 
         VehicleRegistration registration = new VehicleRegistration();
@@ -242,6 +251,9 @@ public class VehicleRegistrationService {
         VehicleRegistration saved =
                 registrationRepository.saveAndFlush(registration);
 
+        support.disableIssuedCards(context.vehicle().getId(), "Đăng ký phương tiện đã bị hủy",
+                actorId, actorUsername, actorRole, clientIp);
+
         recordRegistrationChange(
                 saved, previous, reason,
                 actorId, actorUsername, actorRole, clientIp,
@@ -282,6 +294,31 @@ public class VehicleRegistrationService {
                 .map(this::toResponse);
     }
 
+    /** List registrations using any combination of vehicle/unit/status filters. */
+    public Page<VehicleRegistrationResponse> searchRegistrations(Long vehicleId, Long unitId,
+                                                                 RegistrationStatus status, Pageable pageable) {
+        if (vehicleId != null) {
+            support.requireId(vehicleId);
+            if (!vehicleRepository.existsById(vehicleId)) {
+                throw BlueMoonException.notFound("Không tìm thấy phương tiện: " + vehicleId);
+            }
+        }
+        if (unitId != null) support.requireId(unitId);
+        return registrationRepository.search(vehicleId, unitId, status, pageable).map(this::toResponse);
+    }
+
+    public Page<PrkStatusHistoryResponse> getRegistrationHistory(Long id, Pageable pageable) {
+        getRegistration(id);
+        return historyRepository.findByTargetTypeAndTargetIdOrderByEffectiveOnDescIdDesc(
+                PrkHistoryTarget.REGISTRATION, id, pageable)
+                .map(h -> PrkStatusHistoryResponse.builder()
+                        .id(h.getId()).targetType(h.getTargetType()).targetId(h.getTargetId())
+                        .vehicleId(h.getVehicleId()).previousStatus(h.getPreviousStatus())
+                        .newStatus(h.getNewStatus()).effectiveOn(h.getEffectiveOn()).reason(h.getReason())
+                        .changedBy(h.getChangedBy()).changedByUsername(h.getChangedByUsername())
+                        .recordedAt(h.getRecordedAt()).build());
+    }
+
     private void requirePending(VehicleRegistration registration) {
         if (registration.getStatus() != RegistrationStatus.PENDING) {
             throw BlueMoonException.conflict(
@@ -309,7 +346,19 @@ public class VehicleRegistrationService {
         }
 
         vehicle.setStatus(target);
-        vehicleRepository.saveAndFlush(vehicle);
+        try {
+            vehicleRepository.saveAndFlush(vehicle);
+        } catch (DataIntegrityViolationException ex) {
+            // Two different vehicles can attempt concurrent activation with the
+            // same plate; Phase 1's unique key is the final authority.
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause.getMessage() != null &&
+                        cause.getMessage().toLowerCase(Locale.ROOT).contains("uk_prk_active_plate")) {
+                    throw BlueMoonException.conflict("Biển số đã được phương tiện ACTIVE khác sử dụng");
+                }
+            }
+            throw ex;
+        }
 
         support.history(
                 PrkHistoryTarget.VEHICLE,

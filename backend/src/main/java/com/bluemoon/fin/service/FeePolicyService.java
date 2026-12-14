@@ -12,6 +12,9 @@ import com.bluemoon.fin.entity.*;
 import com.bluemoon.fin.repository.FeePolicyRepository;
 import com.bluemoon.fin.repository.FeeTypeRepository;
 import lombok.RequiredArgsConstructor;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,8 +40,9 @@ public class FeePolicyService {
     private final FeePolicyRepository feePolicyRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final AuditLogger auditLogger;
+    private final EntityManager entityManager;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public FeePolicyResponse createPolicy(FeePolicyCreateRequest req,
                                           Long actorId, String actorUsername, String actorRole, String clientIp) {
         FeeType feeType = feeTypeRepository.findById(req.getFeeTypeId())
@@ -50,7 +54,15 @@ public class FeePolicyService {
         validatePrice(req.getUnitPrice());
         validateDateRange(req.getEffectiveFrom(), req.getEffectiveTo());
         validateMethodCompatibility(feeType, req.getCalculationMethod());
-        checkNoConflict(feeType, req.getUnitType(), req.getEffectiveFrom(), req.getEffectiveTo(), null);
+        if (req.getVehicleTypeCode() != null && (feeType.getCategory() != FeeCategory.PARKING
+                || req.getCalculationMethod() != CalculationMethod.PER_VEHICLE)) {
+            throw BlueMoonException.badRequest("Loại phương tiện chỉ áp dụng cho chính sách PARKING/PER_VEHICLE");
+        }
+        if (feeType.getCategory() == FeeCategory.PARKING) {
+            entityManager.refresh(feeType, LockModeType.PESSIMISTIC_WRITE);
+            if (!feeType.isActive()) throw BlueMoonException.badRequest("Loại phí đã ngừng sử dụng");
+        }
+        checkNoConflict(feeType, req.getVehicleTypeCode(), req.getUnitType(), req.getEffectiveFrom(), req.getEffectiveTo(), null);
 
         FeePolicy policy = FeePolicy.builder()
                 .feeTypeId(feeType.getId())
@@ -58,6 +70,7 @@ public class FeePolicyService {
                 .unitPrice(req.getUnitPrice())
                 .billingCycle(req.getBillingCycle())
                 .unitType(req.getUnitType())
+                .vehicleTypeCode(req.getVehicleTypeCode())
                 .effectiveFrom(req.getEffectiveFrom())
                 .effectiveTo(req.getEffectiveTo())
                 .note(blankToNull(req.getNote()))
@@ -73,12 +86,13 @@ public class FeePolicyService {
                 .actionType(AuditActionType.POLICY_CREATED)
                 .targetType(AuditTargetType.FEE_POLICY)
                 .targetId(String.valueOf(saved.getId()))
-                .details(String.format("Tạo chính sách tính phí cho %s: method=%s, unitPrice=%s, cycle=%s, unitType=%s, từ %s đến %s",
+                .details(String.format("Tạo chính sách tính phí cho %s: method=%s, unitPrice=%s, cycle=%s, unitType=%s, vehicleType=%s, từ %s đến %s",
                         feeType.getCode(),
                         saved.getCalculationMethod(),
                         saved.getUnitPrice().toPlainString(),
                         saved.getBillingCycle(),
                         saved.getUnitType() != null ? saved.getUnitType() : "ALL",
+                        saved.getVehicleTypeCode() != null ? saved.getVehicleTypeCode() : "ALL",
                         saved.getEffectiveFrom(),
                         saved.getEffectiveTo() != null ? saved.getEffectiveTo() : "vô thời hạn"))
                 .clientIp(clientIp)
@@ -89,7 +103,7 @@ public class FeePolicyService {
         return toResponse(saved, feeType, notice);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public FeePolicyResponse endPolicy(Long policyId, EndFeePolicyRequest req,
                                        Long actorId, String actorUsername, String actorRole, String clientIp) {
         FeePolicy policy = feePolicyRepository.findById(policyId)
@@ -97,8 +111,12 @@ public class FeePolicyService {
         FeeType feeType = feeTypeRepository.findById(policy.getFeeTypeId())
                 .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy loại khoản thu gắn với chính sách"));
 
+        if (feeType.getCategory() == FeeCategory.PARKING) {
+            entityManager.refresh(feeType, LockModeType.PESSIMISTIC_WRITE);
+            entityManager.refresh(policy);
+        }
         validateDateRange(policy.getEffectiveFrom(), req.getEffectiveTo());
-        checkNoConflict(feeType, policy.getUnitType(), policy.getEffectiveFrom(), req.getEffectiveTo(), policy.getId());
+        checkNoConflict(feeType, policy.getVehicleTypeCode(), policy.getUnitType(), policy.getEffectiveFrom(), req.getEffectiveTo(), policy.getId());
 
         policy.setEffectiveTo(req.getEffectiveTo());
         if (req.getNote() != null && !req.getNote().isBlank()) {
@@ -184,9 +202,9 @@ public class FeePolicyService {
             throw BlueMoonException.badRequest(
                     "Phương thức tính PER_VEHICLE chỉ áp dụng cho loại khoản thu nhóm PARKING");
         }
-        if (category == FeeCategory.PARKING && method == CalculationMethod.PER_AREA) {
+        if (category == FeeCategory.PARKING && method != CalculationMethod.PER_VEHICLE) {
             throw BlueMoonException.badRequest(
-                    "Khoản thu nhóm PARKING không áp dụng phương thức tính theo diện tích (PER_AREA)");
+                    "Khoản thu nhóm PARKING yêu cầu phương thức PER_VEHICLE");
         }
         if (category == FeeCategory.DONATION
                 && (method == CalculationMethod.PER_AREA || method == CalculationMethod.PER_VEHICLE)) {
@@ -196,13 +214,17 @@ public class FeePolicyService {
     }
 
     private void checkNoConflict(FeeType feeType,
+                                 ParkingVehicleType vehicleType,
                                  ApplicableUnitType unitType,
                                  LocalDate from,
                                  LocalDate to,
                                  Long excludeId) {
         LocalDate effectiveTo = to != null ? to : MAX_DATE;
         List<FeePolicy> conflicts = feePolicyRepository.findConflictingPolicies(
-                feeType.getId(), unitType, from, effectiveTo, excludeId);
+                feeType.getId(), unitType, from, effectiveTo, excludeId).stream()
+                .filter(p -> vehicleType == null || p.getVehicleTypeCode() == null
+                        || p.getVehicleTypeCode() == vehicleType)
+                .toList();
 
         if (!conflicts.isEmpty()) {
             FeePolicy c = conflicts.get(0);
@@ -229,6 +251,7 @@ public class FeePolicyService {
                 .unitPrice(p.getUnitPrice())
                 .billingCycle(p.getBillingCycle())
                 .unitType(p.getUnitType())
+                .vehicleTypeCode(p.getVehicleTypeCode())
                 .effectiveFrom(p.getEffectiveFrom())
                 .effectiveTo(p.getEffectiveTo())
                 .currentlyEffective(active)

@@ -66,12 +66,15 @@ class ParkingChargeSupportTest {
     @Test
     @DisplayName("Lưu dòng chi tiết theo từng biển số kèm snapshot đơn giá")
     void saveItemsPerPlate() {
-        when(provider.findBillableVehiclesOfUnit(501L, CUTOFF)).thenReturn(vehicles());
         when(chargeItemRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         HouseholdCharge charge = HouseholdCharge.builder().id(9L).unitId(501L)
-                .unitPriceSnapshot(new BigDecimal("70000")).build();
+                .unitPriceSnapshot(new BigDecimal("70000"))
+                .parkingItems(List.of(
+                    new com.bluemoon.fin.entity.ParkingChargeItem(1L, 77L, "59A1-123.45", "MOTORBIKE", 200L, new BigDecimal("70000"), new BigDecimal("70000")),
+                    new com.bluemoon.fin.entity.ParkingChargeItem(3L, 79L, "59A1-222.22", "MOTORBIKE", 200L, new BigDecimal("70000"), new BigDecimal("70000"))))
+                .build();
 
-        List<ChargeItem> saved = support.saveItems(charge, fee("PRK_MOTORBIKE"), CUTOFF);
+        List<ChargeItem> saved = support.saveItems(charge.getId(), charge.getParkingItems());
 
         assertThat(saved).hasSize(2);
         assertThat(saved).allSatisfy(i -> {
@@ -85,10 +88,9 @@ class ParkingChargeSupportTest {
     @Test
     @DisplayName("Không có xe đủ điều kiện → không lưu dòng nào")
     void noVehiclesNoItems() {
-        when(provider.findBillableVehiclesOfUnit(501L, CUTOFF)).thenReturn(List.of());
         HouseholdCharge charge = HouseholdCharge.builder().id(9L).unitId(501L).unitPriceSnapshot(new BigDecimal("70000")).build();
 
-        assertThat(support.saveItems(charge, fee("PRK"), CUTOFF)).isEmpty();
+        assertThat(support.saveItems(charge.getId(), charge.getParkingItems())).isEmpty();
         verifyNoInteractions(chargeItemRepository);
     }
 }

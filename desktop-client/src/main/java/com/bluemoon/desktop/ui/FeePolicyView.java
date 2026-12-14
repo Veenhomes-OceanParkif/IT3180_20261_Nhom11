@@ -75,6 +75,10 @@ public class FeePolicyView extends TabPane {
                 Ui.col("Mã khoản thu", 95, Ui.text("feeTypeCode")),
                 Ui.col("Tên khoản thu", 170, Ui.text("feeTypeName")),
                 Ui.col("Phương thức tính", 165, n -> labelOf(METHODS, n.path("calculationMethod").asText(""))),
+                Ui.col("Loại xe", 100, n -> {
+                    if (!"PER_VEHICLE".equals(n.path("calculationMethod").asText())) return "";
+                    return n.path("vehicleTypeCode").asText("Mọi loại xe");
+                }),
                 Ui.col("Đơn giá (đ)", 110, Ui.text("unitPrice")),
                 Ui.col("Chu kỳ", 130, n -> labelOf(CYCLES, n.path("billingCycle").asText(""))),
                 Ui.col("Loại Unit", 115, n -> {
@@ -169,23 +173,38 @@ public class FeePolicyView extends TabPane {
                 Ui.info("Chưa có loại khoản thu đang hoạt động để cấu hình chính sách.");
                 return;
             }
-            FormDialog.show("Tạo chính sách tính phí mới", List.of(
-                    Field.combo("feeTypeId", "Loại khoản thu", ftOpts).required().value(ftOpts.get(0).value()),
-                    Field.combo("calculationMethod", "Phương thức tính", METHODS).required().value("PER_AREA"),
-                    Field.decimal("unitPrice", "Đơn giá (VNĐ)").required().value("0"),
-                    Field.combo("billingCycle", "Chu kỳ", CYCLES).required().value("MONTHLY"),
-                    Field.combo("unitType", "Loại Unit áp dụng", UNIT_TYPES),
-                    Field.date("effectiveFrom", "Hiệu lực từ ngày").required(),
-                    Field.date("effectiveTo", "Hiệu lực đến ngày (để trống nếu vô thời hạn)"),
-                    Field.text("note", "Ghi chú")
-            )).ifPresent(body -> {
-                if (!Ui.confirm("Xác nhận lưu chính sách mới?\nLưu ý: Chính sách chỉ áp dụng cho các nghĩa vụ thu phát sinh sau ngày hiệu lực, các khoản thu cũ giữ nguyên snapshot.")) {
-                    return;
-                }
-                Ui.async(() -> session.api().post("/api/v1/fin/fee-policies", body), r -> {
-                    String notice = r.path("notice").asText("");
-                    Ui.info("Tạo chính sách tính phí thành công" + (notice.isBlank() ? "" : "\n" + notice));
-                    pane.reload();
+            FormDialog.show("Chọn loại khoản thu", List.of(
+                    Field.combo("feeTypeId", "Loại khoản thu", ftOpts).required().value(ftOpts.get(0).value())
+            )).ifPresent(selected -> {
+                long feeTypeId = ((Number) selected.get("feeTypeId")).longValue();
+                boolean parking = Ui.list(arr).stream().anyMatch(ft ->
+                        ft.path("id").asLong() == feeTypeId && "PARKING".equals(ft.path("category").asText()));
+                List<Option> allowedMethods = METHODS.stream().filter(o ->
+                        parking == "PER_VEHICLE".equals(o.value())).toList();
+                List<Field> fields = new ArrayList<>();
+                fields.add(Field.combo("calculationMethod", "Phương thức tính", allowedMethods).required()
+                        .value(parking ? "PER_VEHICLE" : "PER_AREA"));
+                if (parking) fields.add(Field.combo("vehicleTypeCode", "Loại phương tiện", List.of(
+                        new Option("MOTORBIKE", "Xe máy (MOTORBIKE)"),
+                        new Option("CAR", "Ô tô (CAR)"),
+                        new Option(null, "Mọi loại xe — cùng đơn giá"))).required().value("MOTORBIKE"));
+                fields.addAll(List.of(
+                        Field.decimal("unitPrice", "Đơn giá (VNĐ)").required().value("0"),
+                        Field.combo("billingCycle", "Chu kỳ", CYCLES).required().value("MONTHLY"),
+                        Field.combo("unitType", "Loại Unit áp dụng", UNIT_TYPES),
+                        Field.date("effectiveFrom", "Hiệu lực từ ngày").required(),
+                        Field.date("effectiveTo", "Hiệu lực đến ngày (để trống nếu vô thời hạn)"),
+                        Field.text("note", "Ghi chú")));
+                FormDialog.show("Tạo chính sách tính phí mới", fields).ifPresent(body -> {
+                    body.put("feeTypeId", feeTypeId);
+                    if (!Ui.confirm("Xác nhận lưu chính sách mới?\nLưu ý: Chính sách chỉ áp dụng cho các nghĩa vụ thu phát sinh sau ngày hiệu lực, các khoản thu cũ giữ nguyên snapshot.")) {
+                        return;
+                    }
+                    Ui.async(() -> session.api().post("/api/v1/fin/fee-policies", body), r -> {
+                        String notice = r.path("notice").asText("");
+                        Ui.info("Tạo chính sách tính phí thành công" + (notice.isBlank() ? "" : "\n" + notice));
+                        pane.reload();
+                    });
                 });
             });
         });
