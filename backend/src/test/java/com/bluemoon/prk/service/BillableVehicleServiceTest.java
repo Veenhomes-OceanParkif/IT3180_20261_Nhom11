@@ -96,7 +96,7 @@ class BillableVehicleServiceTest {
     void ofUnit_returnsVehicles() {
         when(householdQueryService.findActiveHouseholdOfUnit(501L, CUTOFF)).thenReturn(Optional.of(household(501)));
         when(queryRepository.findEligibleOfUnit(501L, VehicleStatus.ACTIVE, RegistrationStatus.APPROVED, CUTOFF))
-                .thenReturn(List.of(row(1, 501, "59A1-123.45", "MOTORBIKE", 77)));
+                .thenReturn(List.<Object[]>of(row(1, 501, "59A1-123.45", "MOTORBIKE", 77)));
 
         assertThat(service.findBillableVehiclesOfUnit(501L, CUTOFF)).hasSize(1);
         assertThat(service.findBillableVehiclesOfUnit(501L, CUTOFF)).hasSize(1);

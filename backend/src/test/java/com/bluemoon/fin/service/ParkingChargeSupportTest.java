@@ -20,7 +20,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -67,7 +66,7 @@ class ParkingChargeSupportTest {
     @DisplayName("Lưu dòng chi tiết theo từng biển số kèm snapshot đơn giá")
     void saveItemsPerPlate() {
         when(provider.findBillableVehiclesOfUnit(501L, CUTOFF)).thenReturn(vehicles());
-        when(chargeItemRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+        when(chargeItemRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
         HouseholdCharge charge = HouseholdCharge.builder().id(9L).unitId(501L)
                 .unitPriceSnapshot(new BigDecimal("70000")).build();
 
