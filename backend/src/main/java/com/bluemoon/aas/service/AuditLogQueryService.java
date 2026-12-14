@@ -68,7 +68,8 @@ public class AuditLogQueryService {
                 .orElseThrow(() -> BlueMoonException.notFound("Không tìm thấy bản ghi nhật ký thao tác với ID: " + id));
     }
 
-    @Transactional
+    // Không đặt @Transactional bao ngoài: searchAuditLogs() tự mở/đóng transaction chỉ đọc ngắn,
+    // tránh giữ JDBC connection trong lúc dựng file XLSX và tránh pool deadlock khi auditLogger.log() mở REQUIRES_NEW.
     public byte[] exportAuditLogsExcel(LocalDate fromDate,
                                        LocalDate toDate,
                                        String actorUsername,

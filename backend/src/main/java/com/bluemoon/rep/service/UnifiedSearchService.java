@@ -45,7 +45,8 @@ public class UnifiedSearchService {
     @Value("${app.hom.unit-code-regex:^[A-Z]\\d{3,4}$}")
     private String unitCodeRegex;
 
-    @Transactional(readOnly = true)
+    // Không mở @Transactional bao ngoài 3 phân hệ độc lập để tránh giữ 2 JDBC connection đồng thời
+    // khi provider con dùng REQUIRES_NEW (gây connection pool deadlock ở tải >= 10 CCU).
     public UnifiedSearchResponse search(String rawQuery, String actorRole) {
         long startNs = System.nanoTime();
         if (rawQuery == null || rawQuery.isBlank()) {
