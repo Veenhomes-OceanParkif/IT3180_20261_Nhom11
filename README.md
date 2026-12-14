@@ -132,6 +132,8 @@ Trong lần đăng nhập đầu tiên, `MustChangePasswordFilter` chặn mọi 
 - Thiết kế kỹ thuật phân hệ Căn hộ & Cư dân (HOM): [docs/architecture/hom-design.md](docs/architecture/hom-design.md)
 - Thiết kế kỹ thuật phân hệ Báo cáo nhân khẩu tháng (REP-003 & REP-004): [docs/architecture/rep-resident-report-design.md](docs/architecture/rep-resident-report-design.md)
 - Hướng dẫn vận hành & đào tạo chuyển giao Ban Quản Trị (WBS 4.3.2): [docs/user-guides/BQT_Operations_Training_Guide.md](docs/user-guides/BQT_Operations_Training_Guide.md)
+- Giáo trình & kịch bản thực hành đào tạo BQT theo vai trò (WBS 4.3.2): [docs/user-guides/Phase4_BQT_Training_Curriculum.md](docs/user-guides/Phase4_BQT_Training_Curriculum.md)
+- Checklist sẵn sàng & biên bản nghiệm thu đào tạo – chuyển giao (WBS 4.3): [docs/user-guides/Phase4_Training_Handover_Checklist.md](docs/user-guides/Phase4_Training_Handover_Checklist.md)
 
 ---
 
