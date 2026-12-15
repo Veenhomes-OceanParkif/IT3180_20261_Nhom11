@@ -1,0 +1,4 @@
+# Core pipeline uses Python 3.10+ standard library (csv, dataclasses, datetime, decimal, re, unittest).
+# Optional packages for Excel (.xlsx) export/import:
+openpyxl>=3.1.2
+pytest>=8.0.0
