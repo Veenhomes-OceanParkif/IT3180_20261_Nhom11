@@ -518,8 +518,8 @@ Các nút **Mở màn hình …** đưa bạn sang tab chi tiết tương ứng.
 
 | Nội dung | Liên hệ |
 | :--- | :--- |
-| Quản trị hệ thống (`ADMIN`) | ________________ — SĐT: ________ |
-| Hỗ trợ kỹ thuật / sao lưu | ________________ — SĐT: ________ |
-| Nhóm phát triển (lỗi phần mềm) | ________________ |
+| Quản trị hệ thống (`ADMIN`) | Mai Hoàng Sơn — SĐT: _ |
+| Hỗ trợ kỹ thuật / sao lưu | Đỗ Xuân Mạnh — SĐT: _ |
+| Nhóm phát triển (lỗi phần mềm) | Nhóm 11 IT3180 |
 
 *Tài liệu này mô tả phiên bản đã nghiệm thu. Khi hệ thống thay đổi chức năng, cập nhật lại các mục liên quan và tăng số phiên bản tài liệu.*
