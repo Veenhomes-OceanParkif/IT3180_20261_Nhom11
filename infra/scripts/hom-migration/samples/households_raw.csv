@@ -1,0 +1,4 @@
+household_code,unit_code,head_full_name,head_dob,head_gender,head_national_id,head_phone,head_email,move_in_date,status
+HH-0501,0501,nguyễn văn an,12/05/1988,Nam,001088001234,0912.345.678,an.nv@gmail.com,01/03/2025,ACTIVE
+HH-1205,A1205,trần thị bình,20/10/1990,Nữ,001190005678,0987654321,binh.tt@gmail.com,15/06/2025,ACTIVE
+HH-DUP,0501,lê văn cường,01/01/1985,Nam,001085009999,0901234567,,01/07/2025,ACTIVE
