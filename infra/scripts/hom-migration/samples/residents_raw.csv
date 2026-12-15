@@ -1,0 +1,5 @@
+household_code,full_name,dob,gender,national_id,hometown,occupation,relationship_to_head,residence_type,lifecycle_status
+HH-0501,nguyễn văn an,12/05/1988,Nam,001088001234,Hà Nội,Kỹ sư,Chủ hộ,PERMANENT_RESIDENCE,ACTIVE
+HH-0501,lê thị hoa,15/08/1990,Nữ,001190001122,Nam Định,Giáo viên,Vợ,PERMANENT_RESIDENCE,ACTIVE
+HH-1205,trần thị bình,20/10/1990,Nữ,001190005678,Hải Phòng,Kế toán,Chủ hộ,PERMANENT_RESIDENCE,ACTIVE
+HH-1205,phạm minh đức,05/05/2018,Nam,,Hải Phòng,Học sinh,Con,PERMANENT_RESIDENCE,ACTIVE
