@@ -1,6 +1,7 @@
 package com.bluemoon.aas.security;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -31,6 +32,9 @@ public class SecurityConfig {
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
 
+    @Value("${app.security.allow-cross-origin:true}")
+    private boolean allowCrossOrigin;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);  // BCrypt strength 12 (BR-AAS-002)
@@ -39,13 +43,13 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            // CORS configuration for local testing portal
+            // Production uses same-origin browser requests; desktop JavaFX is not subject to CORS.
             .cors(cors -> cors.configurationSource(request -> {
                 var config = new org.springframework.web.cors.CorsConfiguration();
-                config.setAllowedOriginPatterns(java.util.List.of("*"));
+                config.setAllowedOriginPatterns(allowCrossOrigin ? java.util.List.of("*") : java.util.List.of());
                 config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                 config.setAllowedHeaders(java.util.List.of("*"));
-                config.setAllowCredentials(true);
+                config.setAllowCredentials(allowCrossOrigin);
                 return config;
             }))
 

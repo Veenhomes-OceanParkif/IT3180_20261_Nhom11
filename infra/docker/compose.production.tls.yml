@@ -1,0 +1,10 @@
+services:
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --require-secure-transport=ON
+      - --tls-version=TLSv1.2,TLSv1.3
+      - --ssl-ca=/var/lib/mysql/bluemoon-ca.pem
+      - --ssl-cert=/var/lib/mysql/bluemoon-server-cert.pem
+      - --ssl-key=/var/lib/mysql/bluemoon-server-key.pem

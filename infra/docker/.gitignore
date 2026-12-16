@@ -1,0 +1,12 @@
+/.env.production.local
+/production-tls/
+/backups/
+!/init-production-env.ps1
+!/init-production-tls.ps1
+!/run-production-desktop.ps1
+!/protect-production-secrets.ps1
+!/backup-production-mysql.ps1
+!/register-production-backup.ps1
+!/test-production-restore.ps1
+!/package-production-backend.ps1
+!/package-production-desktop.ps1

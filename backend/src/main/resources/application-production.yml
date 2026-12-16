@@ -1,0 +1,75 @@
+# BlueMoon Phase 4 - production-style deployment.
+# Activate only with SPRING_PROFILES_ACTIVE=production.
+# The existing dev and prod profiles remain unchanged.
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: "jdbc:mysql://${DB_HOST:mysql}:${DB_PORT:3306}/${DB_NAME:bluemoon_db}?serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8"
+    username: "${DB_USERNAME}"
+    password: "${DB_PASSWORD}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      data-source-properties:
+        sslMode: VERIFY_IDENTITY
+        trustCertificateKeyStoreUrl: "${DB_TLS_TRUSTSTORE_URL}"
+        trustCertificateKeyStoreType: PKCS12
+        trustCertificateKeyStorePassword: "${DB_TLS_TRUSTSTORE_PASSWORD}"
+        fallbackToSystemTrustStore: false
+        allowPublicKeyRetrieval: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: false
+        default_batch_fetch_size: 100
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+    locations: classpath:db/migration
+  sql:
+    init:
+      mode: never
+
+server:
+  port: ${SERVER_PORT:8443}
+  ssl:
+    enabled: true
+    key-store: "${SERVER_TLS_KEYSTORE}"
+    key-store-type: PKCS12
+    key-store-password: "${SERVER_TLS_KEYSTORE_PASSWORD}"
+    enabled-protocols: TLSv1.2,TLSv1.3
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+app:
+  security:
+    allow-cross-origin: false
+  jwt:
+    secret: "${JWT_SECRET}"
+  bootstrap:
+    admin:
+      username: "${BOOTSTRAP_ADMIN_USERNAME:admin}"
+      password: "${BOOTSTRAP_ADMIN_PASSWORD}"
+  demo-seed:
+    enabled: false
+  crypto:
+    national-id:
+      aes-key: "${NATIONAL_ID_AES_KEY}"
+      hmac-key: "${NATIONAL_ID_HMAC_KEY}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
