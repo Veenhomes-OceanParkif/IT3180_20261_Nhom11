@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -22,75 +23,25 @@ namespace BlueMoonLauncher
         private static extern bool SetProcessDPIAware();
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new SplashLauncherForm());
-        }
-    }
 
-    internal sealed class ModernProgressBar : Control
-    {
-        private int _value;
-        public int Value
-        {
-            get { return _value; }
-            set
+            string capturePath = null;
+            if (args != null)
             {
-                int clamped = Math.Max(0, Math.Min(100, value));
-                if (_value != clamped)
+                for (int i = 0; i < args.Length - 1; i++)
                 {
-                    _value = clamped;
-                    Invalidate();
+                    if (string.Equals(args[i], "--capture-splash", StringComparison.OrdinalIgnoreCase))
+                    {
+                        capturePath = args[i + 1];
+                    }
                 }
             }
-        }
 
-        public ModernProgressBar()
-        {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-            Height = 10;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath bgPath = RoundedRect(rect, 5))
-            using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(226, 232, 240)))
-            {
-                e.Graphics.FillPath(bgBrush, bgPath);
-            }
-
-            if (_value > 0)
-            {
-                int fillWidth = Math.Max(10, (int)Math.Round((Width - 1) * (_value / 100.0)));
-                fillWidth = Math.Min(Width - 1, fillWidth);
-                Rectangle fillRect = new Rectangle(0, 0, fillWidth, Height - 1);
-                using (GraphicsPath fgPath = RoundedRect(fillRect, 5))
-                using (LinearGradientBrush fgBrush = new LinearGradientBrush(
-                    fillRect,
-                    Color.FromArgb(30, 64, 175),
-                    Color.FromArgb(37, 99, 235),
-                    LinearGradientMode.Horizontal))
-                {
-                    e.Graphics.FillPath(fgBrush, fgPath);
-                }
-            }
-        }
-
-        private static GraphicsPath RoundedRect(Rectangle b, int r)
-        {
-            int d = r * 2;
-            GraphicsPath p = new GraphicsPath();
-            p.AddArc(b.X, b.Y, d, d, 180, 90);
-            p.AddArc(b.Right - d, b.Y, d, d, 270, 90);
-            p.AddArc(b.Right - d, b.Bottom - d, d, d, 0, 90);
-            p.AddArc(b.X, b.Bottom - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
+            Application.Run(new SplashLauncherForm(capturePath));
         }
     }
 
@@ -98,12 +49,25 @@ namespace BlueMoonLauncher
     {
         private const string EmbeddedPayloadName = "BlueMoon.payload.zip";
         private const string ReleaseCacheFolder = "BlueMoon\\v2.0.1";
+        private const string BrandTitle = "BLUEMOON";
 
-        private readonly Label _lblStage;
-        private readonly Label _lblDetail;
-        private readonly Label _lblPercent;
-        private readonly ModernProgressBar _progressBar;
-        private readonly Button _btnCancel;
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int cx, int cy);
+
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr hObject);
+
+        private readonly float _dpiScale;
+        private readonly int _cornerRadius;
+        private readonly Stopwatch _animClock = new Stopwatch();
+        private readonly System.Windows.Forms.Timer _animTimer;
+        private readonly string _captureSplashPath;
+
+        private float _targetProgress = 8f;
+        private float _displayProgress = 0f;
+        private bool _hoverClose = false;
+        private RectangleF _closeHitBox;
+        private bool _captured = false;
 
         private volatile bool _cancelled;
         private Process _spawnedBackend;
@@ -111,183 +75,374 @@ namespace BlueMoonLauncher
         private Point _dragStart;
         private bool _dragging;
 
-        public SplashLauncherForm()
+        public SplashLauncherForm(string captureSplashPath = null)
         {
-            Text = "BlueMoon — Setting things up...";
+            _captureSplashPath = captureSplashPath;
+
+            using (Graphics g = CreateGraphics())
+            {
+                _dpiScale = g.DpiX / 96f;
+            }
+            if (_dpiScale < 1f) _dpiScale = 1f;
+
+            int w = (int)Math.Round(480 * _dpiScale);
+            int h = (int)Math.Round(270 * _dpiScale);
+            _cornerRadius = (int)Math.Round(18 * _dpiScale);
+
+            Text = "BlueMoon";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(540, 265);
-            BackColor = Color.White;
+            ClientSize = new Size(w, h);
+            BackColor = Color.FromArgb(5, 9, 24);
             DoubleBuffered = true;
             ShowInTaskbar = true;
+            KeyPreview = true;
 
-            Panel topAccent = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 6,
-                BackColor = Color.FromArgb(30, 58, 138)
-            };
-            Controls.Add(topAccent);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            ApplyRoundedRegion();
 
-            _btnCancel = new Button
-            {
-                Text = "✕",
-                FlatStyle = FlatStyle.Flat,
-                Size = new Size(32, 28),
-                Location = new Point(Width - 40, 12),
-                ForeColor = Color.FromArgb(100, 116, 139),
-                BackColor = Color.White,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
-                Cursor = Cursors.Hand,
-                TabStop = false
-            };
-            _btnCancel.FlatAppearance.BorderSize = 0;
-            _btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(254, 226, 226);
-            _btnCancel.Click += (s, e) => CancelAndExit();
-            Controls.Add(_btnCancel);
+            float closeSize = 28f * _dpiScale;
+            float closePad = 12f * _dpiScale;
+            _closeHitBox = new RectangleF(w - closeSize - closePad, closePad, closeSize, closeSize);
 
-            Label lblTitle = new Label
-            {
-                Text = "BlueMoon Apartment Management",
-                Font = new Font("Segoe UI", 14.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(15, 23, 42),
-                AutoSize = true,
-                Location = new Point(28, 22)
-            };
-            Controls.Add(lblTitle);
+            _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
+            _animTimer.Tick += OnAnimationTick;
 
-            Label lblSub = new Label
-            {
-                Text = "Hệ thống Quản lý Chung cư BlueMoon — Phiên bản v2.0.1",
-                Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(100, 116, 139),
-                AutoSize = true,
-                Location = new Point(30, 52)
-            };
-            Controls.Add(lblSub);
+            MouseDown += OnFormMouseDown;
+            MouseMove += OnFormMouseMove;
+            MouseUp += OnFormMouseUp;
+            MouseLeave += (s, e) => { if (_hoverClose) { _hoverClose = false; Invalidate(); } };
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) CancelAndExit(); };
 
-            _lblStage = new Label
+            Shown += (s, e) =>
             {
-                Text = "Setting things up — Đang khởi tạo hệ thống...",
-                Font = new Font("Segoe UI", 10.2F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 64, 175),
-                AutoSize = false,
-                Size = new Size(415, 24),
-                Location = new Point(30, 92)
-            };
-            Controls.Add(_lblStage);
-
-            _lblPercent = new Label
-            {
-                Text = "0%",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 64, 175),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleRight,
-                Size = new Size(65, 24),
-                Location = new Point(445, 92)
-            };
-            Controls.Add(_lblPercent);
-
-            _progressBar = new ModernProgressBar
-            {
-                Location = new Point(30, 122),
-                Size = new Size(480, 10),
-                Value = 5
-            };
-            Controls.Add(_progressBar);
-
-            _lblDetail = new Label
-            {
-                Text = "Đang kiểm tra gói chạy ứng dụng...",
-                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(71, 85, 105),
-                AutoSize = false,
-                Size = new Size(480, 36),
-                Location = new Point(30, 140)
-            };
-            Controls.Add(_lblDetail);
-
-            Panel infoBox = new Panel
-            {
-                Location = new Point(30, 184),
-                Size = new Size(480, 60),
-                BackColor = Color.FromArgb(248, 250, 252)
-            };
-            infoBox.Paint += (s, e) =>
-            {
-                using (Pen p = new Pen(Color.FromArgb(226, 232, 240)))
+                _animClock.Start();
+                _animTimer.Start();
+                if (!string.IsNullOrEmpty(_captureSplashPath))
                 {
-                    e.Graphics.DrawRectangle(p, 0, 0, infoBox.Width - 1, infoBox.Height - 1);
+                    _targetProgress = 68f;
+                }
+                else
+                {
+                    Task.Run(() => RunStartupPipeline());
                 }
             };
+        }
 
-            Label lblAccounts = new Label
+        private void ApplyRoundedRegion()
+        {
+            IntPtr hrgn = CreateRoundRectRgn(0, 0, Width + 1, Height + 1, _cornerRadius, _cornerRadius);
+            if (hrgn != IntPtr.Zero)
             {
-                Text = "Tài khoản mẫu sẵn sàng đăng nhập:\r\n" +
-                       "ADMIN: admin / Admin@12345   |   QUẢN LÝ: quanly / Demo@12345   |   KẾ TOÁN: ketoan / Demo@12345",
-                Font = new Font("Segoe UI", 8.2F, FontStyle.Regular),
-                ForeColor = Color.FromArgb(51, 65, 85),
-                Location = new Point(10, 8),
-                Size = new Size(460, 44)
-            };
-            infoBox.Controls.Add(lblAccounts);
-            Controls.Add(infoBox);
+                Region = Region.FromHrgn(hrgn);
+                DeleteObject(hrgn);
+            }
+        }
 
-            MouseDown += StartDrag;
-            MouseMove += DoDrag;
-            MouseUp += EndDrag;
-            lblTitle.MouseDown += StartDrag;
-            lblTitle.MouseMove += DoDrag;
-            lblTitle.MouseUp += EndDrag;
+        private void OnAnimationTick(object sender, EventArgs e)
+        {
+            if (IsDisposed) return;
 
-            Shown += (s, e) => Task.Run(() => RunStartupPipeline());
+            long ms = _animClock.ElapsedMilliseconds;
+            if (ms > 430)
+            {
+                float diff = _targetProgress - _displayProgress;
+                if (Math.Abs(diff) > 0.15f)
+                {
+                    _displayProgress += diff * 0.12f;
+                }
+                else
+                {
+                    _displayProgress = _targetProgress;
+                }
+            }
+
+            Invalidate();
+
+            if (!string.IsNullOrEmpty(_captureSplashPath) && !_captured && ms >= 1150)
+            {
+                _captured = true;
+                try
+                {
+                    _displayProgress = 68f;
+                    Refresh();
+                    using (Bitmap bmp = new Bitmap(Width, Height))
+                    {
+                        using (Graphics g = Graphics.FromImage(bmp))
+                        {
+                            RenderSplashCanvas(g, Width, Height, 1f, 1f, 68f, false);
+                        }
+                        string dir = Path.GetDirectoryName(_captureSplashPath);
+                        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                        bmp.Save(_captureSplashPath, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                catch { }
+                Close();
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
-            using (Pen borderPen = new Pen(Color.FromArgb(203, 213, 225), 1))
+            long ms = _animClock.IsRunning ? _animClock.ElapsedMilliseconds : 0;
+
+            // Beat 1 (0..380ms): Project name fades in cleanly
+            float titleProgress = Clamp01(ms / 380f);
+            float titleAlpha = EaseOutCubic(titleProgress);
+
+            // Beat 2 (440..780ms): Slim progress bar appears right underneath
+            float barProgress = Clamp01((ms - 440f) / 340f);
+            float barAlpha = EaseOutCubic(barProgress);
+
+            RenderSplashCanvas(e.Graphics, Width, Height, titleAlpha, barAlpha, _displayProgress, _hoverClose);
+        }
+
+        private void RenderSplashCanvas(Graphics g, int w, int h, float titleAlpha, float barAlpha, float progressValue, bool showClose)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            Rectangle fullRect = new Rectangle(0, 0, w, h);
+
+            // Deep midnight gradient background (Disney+ / Netflix inspired dark stage)
+            using (LinearGradientBrush bg = new LinearGradientBrush(
+                fullRect,
+                Color.FromArgb(4, 7, 20),
+                Color.FromArgb(11, 24, 58),
+                LinearGradientMode.Vertical))
             {
-                e.Graphics.DrawRectangle(borderPen, 0, 0, Width - 1, Height - 1);
+                ColorBlend blend = new ColorBlend
+                {
+                    Positions = new[] { 0f, 0.55f, 1f },
+                    Colors = new[]
+                    {
+                        Color.FromArgb(4, 7, 20),
+                        Color.FromArgb(7, 15, 38),
+                        Color.FromArgb(12, 27, 66)
+                    }
+                };
+                bg.InterpolationColors = blend;
+                g.FillRectangle(bg, fullRect);
+            }
+
+            // Soft ambient spotlight behind center wordmark
+            float glowW = w * 0.72f;
+            float glowH = h * 0.64f;
+            using (GraphicsPath glowPath = new GraphicsPath())
+            {
+                glowPath.AddEllipse((w - glowW) / 2f, (h - glowH) / 2f - (8f * _dpiScale), glowW, glowH);
+                using (PathGradientBrush pgb = new PathGradientBrush(glowPath))
+                {
+                    int centerA = (int)Math.Round(34 * titleAlpha);
+                    pgb.CenterColor = Color.FromArgb(centerA, 56, 189, 248);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, 7, 15, 38) };
+                    g.FillPath(pgb, glowPath);
+                }
+            }
+
+            // Centered vector wordmark: BLUEMOON (exact ink-to-ink optical spacing, DPI-proof)
+            if (titleAlpha > 0.01f)
+            {
+                float liftOffset = (1f - titleAlpha) * 6f * _dpiScale;
+                float emSize = 31f * _dpiScale;
+                float gap = 9.5f * _dpiScale;
+
+                using (FontFamily ff = new FontFamily("Segoe UI"))
+                using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic))
+                {
+                    GraphicsPath[] glyphPaths = new GraphicsPath[BrandTitle.Length];
+                    RectangleF[] glyphBounds = new RectangleF[BrandTitle.Length];
+                    float totalWidth = 0f;
+                    float minTop = float.MaxValue;
+                    float maxBottom = float.MinValue;
+
+                    for (int i = 0; i < BrandTitle.Length; i++)
+                    {
+                        GraphicsPath gp = new GraphicsPath();
+                        gp.AddString(BrandTitle[i].ToString(), ff, (int)FontStyle.Bold, emSize, PointF.Empty, sf);
+                        RectangleF b = gp.GetBounds();
+                        glyphPaths[i] = gp;
+                        glyphBounds[i] = b;
+                        totalWidth += b.Width;
+                        if (b.Top < minTop) minTop = b.Top;
+                        if (b.Bottom > maxBottom) maxBottom = b.Bottom;
+                    }
+                    totalWidth += gap * (BrandTitle.Length - 1);
+                    float inkHeight = Math.Max(1f, maxBottom - minTop);
+
+                    float targetLeft = (w - totalWidth) / 2f;
+                    float targetTop = (h / 2f) - (inkHeight / 2f) - (13f * _dpiScale) + liftOffset;
+
+                    using (GraphicsPath wordPath = new GraphicsPath())
+                    {
+                        float curX = targetLeft;
+                        for (int i = 0; i < BrandTitle.Length; i++)
+                        {
+                            RectangleF b = glyphBounds[i];
+                            float dx = curX - b.Left;
+                            float dy = targetTop - minTop;
+                            using (Matrix m = new Matrix())
+                            {
+                                m.Translate(dx, dy);
+                                glyphPaths[i].Transform(m);
+                            }
+                            wordPath.AddPath(glyphPaths[i], false);
+                            glyphPaths[i].Dispose();
+                            curX += b.Width + gap;
+                        }
+
+                        int textA = (int)Math.Round(255 * titleAlpha);
+                        int glowA = (int)Math.Round(55 * titleAlpha);
+
+                        using (Matrix gm = new Matrix())
+                        using (GraphicsPath glowWord = (GraphicsPath)wordPath.Clone())
+                        using (Pen glowPen = new Pen(Color.FromArgb(glowA, 56, 189, 248), 2.2f * _dpiScale) { LineJoin = LineJoin.Round })
+                        using (SolidBrush textBrush = new SolidBrush(Color.FromArgb(textA, 248, 250, 252)))
+                        {
+                            g.DrawPath(glowPen, glowWord);
+                            g.FillPath(textBrush, wordPath);
+                        }
+                    }
+                }
+            }
+
+            // Single slim pill progress bar appearing after the wordmark
+            if (barAlpha > 0.01f)
+            {
+                float barW = 204f * _dpiScale;
+                float barH = Math.Max(4f, 4.5f * _dpiScale);
+                float barX = (w - barW) / 2f;
+                float barY = (h / 2f) + (28f * _dpiScale);
+                float radius = barH / 2f;
+
+                int trackAlpha = (int)Math.Round(42 * barAlpha);
+                using (GraphicsPath trackPath = CreatePillPath(barX, barY, barW, barH, radius))
+                using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(trackAlpha, 226, 232, 240)))
+                {
+                    g.FillPath(trackBrush, trackPath);
+                }
+
+                float clamped = Math.Max(0f, Math.Min(100f, progressValue));
+                if (clamped > 0.5f)
+                {
+                    float fillW = Math.Max(barH * 2f, barW * (clamped / 100f));
+                    if (fillW > barW) fillW = barW;
+
+                    int fillAlpha = (int)Math.Round(255 * barAlpha);
+                    RectangleF gradRect = new RectangleF(barX, barY, Math.Max(fillW, 2f), barH);
+                    using (GraphicsPath fillPath = CreatePillPath(barX, barY, fillW, barH, radius))
+                    using (LinearGradientBrush fillBrush = new LinearGradientBrush(
+                        gradRect,
+                        Color.FromArgb(fillAlpha, 37, 99, 235),
+                        Color.FromArgb(fillAlpha, 56, 189, 248),
+                        LinearGradientMode.Horizontal))
+                    {
+                        g.FillPath(fillBrush, fillPath);
+                    }
+                }
+            }
+
+            // Subtle hover-only close button in top-right corner
+            if (showClose)
+            {
+                using (SolidBrush hoverBg = new SolidBrush(Color.FromArgb(36, 255, 255, 255)))
+                using (GraphicsPath closeBg = CreatePillPath(_closeHitBox.X, _closeHitBox.Y, _closeHitBox.Width, _closeHitBox.Height, 6f * _dpiScale))
+                {
+                    g.FillPath(hoverBg, closeBg);
+                }
+                float pad = 9f * _dpiScale;
+                using (Pen xPen = new Pen(Color.FromArgb(190, 226, 232, 240), 1.5f * _dpiScale))
+                {
+                    xPen.StartCap = LineCap.Round;
+                    xPen.EndCap = LineCap.Round;
+                    g.DrawLine(xPen, _closeHitBox.Left + pad, _closeHitBox.Top + pad, _closeHitBox.Right - pad, _closeHitBox.Bottom - pad);
+                    g.DrawLine(xPen, _closeHitBox.Right - pad, _closeHitBox.Top + pad, _closeHitBox.Left + pad, _closeHitBox.Bottom - pad);
+                }
+            }
+
+            // Hairline outer border matching rounded window
+            using (GraphicsPath borderPath = CreatePillPath(0.5f, 0.5f, w - 2f, h - 2f, (_cornerRadius * 0.5f)))
+            using (Pen borderPen = new Pen(Color.FromArgb(40, 148, 163, 184), 1f))
+            {
+                g.DrawPath(borderPen, borderPath);
             }
         }
 
-        private void StartDrag(object sender, MouseEventArgs e)
+        private static GraphicsPath CreatePillPath(float x, float y, float w, float h, float r)
+        {
+            float d = Math.Min(Math.Min(w, h), r * 2f);
+            GraphicsPath p = new GraphicsPath();
+            if (d <= 1f)
+            {
+                p.AddRectangle(new RectangleF(x, y, w, h));
+                return p;
+            }
+            p.AddArc(x, y, d, d, 180, 90);
+            p.AddArc(x + w - d, y, d, d, 270, 90);
+            p.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+            p.AddArc(x, y + h - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        private static float Clamp01(float v)
+        {
+            if (v < 0f) return 0f;
+            if (v > 1f) return 1f;
+            return v;
+        }
+
+        private static float EaseOutCubic(float t)
+        {
+            float inv = 1f - t;
+            return 1f - (inv * inv * inv);
+        }
+
+        private void OnFormMouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
+                if (_closeHitBox.Contains(e.Location))
+                {
+                    CancelAndExit();
+                    return;
+                }
                 _dragging = true;
                 _dragStart = new Point(e.X, e.Y);
             }
         }
 
-        private void DoDrag(object sender, MouseEventArgs e)
+        private void OnFormMouseMove(object sender, MouseEventArgs e)
         {
             if (_dragging)
             {
                 Point p = PointToScreen(e.Location);
                 Location = new Point(p.X - _dragStart.X, p.Y - _dragStart.Y);
+                return;
+            }
+            bool nearCorner = e.X >= Width - (72 * _dpiScale) && e.Y <= (60 * _dpiScale);
+            Cursor = _closeHitBox.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+            if (nearCorner != _hoverClose)
+            {
+                _hoverClose = nearCorner;
+                Invalidate();
             }
         }
 
-        private void EndDrag(object sender, MouseEventArgs e)
+        private void OnFormMouseUp(object sender, MouseEventArgs e)
         {
             _dragging = false;
         }
 
-        private void UpdateProgress(int percent, string stage, string detail)
+        private void UpdateProgress(int percent, string stage = null, string detail = null)
         {
             if (IsDisposed || _cancelled) return;
-            if (InvokeRequired)
+            float clamped = Math.Max(0, Math.Min(100, percent));
+            if (clamped > _targetProgress)
             {
-                try { BeginInvoke(new Action(() => UpdateProgress(percent, stage, detail))); } catch { }
-                return;
+                _targetProgress = clamped;
             }
-            _progressBar.Value = percent;
-            _lblPercent.Text = percent + "%";
-            if (!string.IsNullOrEmpty(stage)) _lblStage.Text = stage;
-            if (!string.IsNullOrEmpty(detail)) _lblDetail.Text = detail;
         }
 
         private void FailWithMessage(string title, string message)
@@ -296,9 +451,10 @@ namespace BlueMoonLauncher
             CleanupSpawnedBackend();
             if (InvokeRequired)
             {
-                Invoke(new Action(() => FailWithMessage(title, message)));
+                try { Invoke(new Action(() => FailWithMessage(title, message))); } catch { }
                 return;
             }
+            _animTimer.Stop();
             MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
@@ -306,6 +462,7 @@ namespace BlueMoonLauncher
         private void CancelAndExit()
         {
             _cancelled = true;
+            try { _animTimer.Stop(); } catch { }
             try
             {
                 if (_desktopProcess != null && !_desktopProcess.HasExited)
@@ -348,8 +505,7 @@ namespace BlueMoonLauncher
                 // MODE B: Portable Offline Folder (BlueMoon.exe next to runtime/ and app/)
                 else if (File.Exists(siblingRuntime) && File.Exists(siblingBackend))
                 {
-                    UpdateProgress(25, "Setting things up — Gói chạy độc lập (Offline)...",
-                        "Đã nhận diện JRE 21 nhúng sẵn và gói ứng dụng cục bộ.");
+                    UpdateProgress(28);
                     javaHome = Path.Combine(exeDir, "runtime");
                     backendJar = siblingBackend;
                     desktopJar = Path.Combine(exeDir, "app", "bluemoon-desktop.jar");
@@ -371,7 +527,7 @@ namespace BlueMoonLauncher
                         return;
                     }
 
-                    UpdateProgress(10, "Setting things up — Kiểm tra môi trường...", "Đang dò tìm Java JDK 21 trên máy...");
+                    UpdateProgress(14);
                     javaHome = LocateJdk21();
                     if (string.IsNullOrEmpty(javaHome))
                     {
@@ -396,14 +552,13 @@ namespace BlueMoonLauncher
                         {
                             FailWithMessage("Chưa tìm thấy Apache Maven",
                                 "Lần chạy đầu tiên từ mã nguồn cần Apache Maven 3.9+ để biên dịch.\r\n" +
-                                "Nếu không muốn cài Maven/mạng, hãy tải bản BlueMoon-v2.0.1-Windows-x64.exe trong mục Releases.");
+                                "Nếu không muốn cài Maven, hãy tải bản BlueMoon-v2.0.1-Windows-x64.exe trong mục Releases.");
                             return;
                         }
 
                         if (needBackendBuild && !_cancelled)
                         {
-                            UpdateProgress(22, "Setting things up — Biên dịch lần đầu...",
-                                "Đang đóng gói máy chủ Backend (chỉ thực hiện lần đầu, khoảng 25–45 giây)...");
+                            UpdateProgress(24);
                             string buildLog = Path.Combine(backendDir, "launcher-build.log");
                             int code = RunHiddenCommand(mvnCmd, "-B -ntp -DskipTests package", backendDir, javaHome, buildLog);
                             if (code != 0 || !File.Exists(backendJar))
@@ -416,8 +571,7 @@ namespace BlueMoonLauncher
 
                         if (needDesktopBuild && !_cancelled)
                         {
-                            UpdateProgress(42, "Setting things up — Chuẩn bị giao diện...",
-                                "Đang chuẩn bị thư viện giao diện JavaFX 21 (chỉ thực hiện lần đầu)...");
+                            UpdateProgress(44);
                             string uiBuildLog = Path.Combine(desktopDir, "launcher-ui-build.log");
                             int code = RunHiddenCommand(
                                 mvnCmd,
@@ -442,13 +596,16 @@ namespace BlueMoonLauncher
                 // Start Backend if not already listening on 8080
                 if (IsBackendHealthy())
                 {
-                    UpdateProgress(82, "Setting things up — Kết nối máy chủ...",
-                        "Đã phát hiện máy chủ Backend đang hoạt động tại http://localhost:8080.");
+                    UpdateProgress(82);
+                    // Ensure smooth visual beat if backend was already up
+                    while (_animClock.ElapsedMilliseconds < 950 && !_cancelled)
+                    {
+                        Thread.Sleep(50);
+                    }
                 }
                 else
                 {
-                    UpdateProgress(55, "Setting things up — Khởi động máy chủ...",
-                        "Đang khởi động Backend trên cổng 8080 và nạp dữ liệu mẫu (demo-seed.sql)...");
+                    UpdateProgress(55);
                     string logDir = Path.Combine(workDir, "logs");
                     Directory.CreateDirectory(logDir);
                     string runtimeLog = Path.Combine(logDir, "bluemoon-runtime.log");
@@ -492,9 +649,8 @@ namespace BlueMoonLauncher
                             ready = true;
                             break;
                         }
-                        int pct = Math.Min(84, 55 + (tick / 2));
-                        UpdateProgress(pct, "Setting things up — Khởi động máy chủ...",
-                            "Đang nạp cơ sở dữ liệu và dịch vụ REST API... (" + ((tick + 1) / 2) + "s)");
+                        int pct = Math.Min(85, 55 + (tick / 2));
+                        UpdateProgress(pct);
                         Thread.Sleep(500);
                     }
 
@@ -508,8 +664,7 @@ namespace BlueMoonLauncher
                 }
 
                 // Launch JavaFX Desktop Client directly via javaw.exe
-                UpdateProgress(92, "Setting things up — Mở giao diện...",
-                    "Máy chủ đã sẵn sàng. Đang mở cửa sổ BlueMoon Desktop Client...");
+                UpdateProgress(92);
 
                 string args = string.Format(
                     "-Dfile.encoding=UTF-8 -Dbluemoon.api=http://localhost:8080 --module-path \"{0}\" --add-modules javafx.controls,javafx.graphics,javafx.base -cp \"{1};{0}\\*\" com.bluemoon.desktop.App",
@@ -548,13 +703,14 @@ namespace BlueMoonLauncher
                     Thread.Sleep(250);
                 }
 
-                UpdateProgress(100, "Hoàn tất!", "Đang chuyển sang cửa sổ đăng nhập BlueMoon...");
-                Thread.Sleep(250);
+                UpdateProgress(100);
+                Thread.Sleep(280);
 
                 if (!IsDisposed && !_cancelled)
                 {
                     BeginInvoke(new Action(() =>
                     {
+                        _animTimer.Stop();
                         Hide();
                         ShowInTaskbar = false;
                     }));
@@ -584,13 +740,11 @@ namespace BlueMoonLauncher
 
             if (File.Exists(markerFile) && File.Exists(expectedJava) && File.Exists(expectedBackend))
             {
-                UpdateProgress(35, "Setting things up — Gói chạy độc lập (Offline)...",
-                    "Đã sẵn sàng bộ chạy cục bộ tại " + targetDir);
+                UpdateProgress(35);
                 return targetDir;
             }
 
-            UpdateProgress(12, "Setting things up — Giải nén gói chạy Offline lần đầu...",
-                "Đang chuẩn bị Java 21 Runtime tối giản và ứng dụng (không cần mạng)...");
+            UpdateProgress(12);
 
             if (Directory.Exists(targetDir))
             {
@@ -630,8 +784,7 @@ namespace BlueMoonLauncher
                         if (done % 15 == 0 || done == total)
                         {
                             int pct = 12 + (int)Math.Round(36.0 * done / total);
-                            UpdateProgress(pct, "Setting things up — Giải nén gói chạy Offline lần đầu...",
-                                string.Format("Đang cài đặt tệp hệ thống ({0}/{1})...", done, total));
+                            UpdateProgress(pct);
                         }
                     }
                 }

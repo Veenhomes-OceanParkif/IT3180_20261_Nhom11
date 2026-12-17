@@ -1,8 +1,8 @@
 # Hệ thống Quản lý Chung cư BlueMoon
 
-Mã nguồn học phần **Nhập môn Công nghệ phần mềm (IT3180 – Học kỳ 20261, Nhóm 11)** tại Trường Công nghệ Thông tin và Truyền thông, Đại học Bách khoa Hà Nội.
+Mã nguồn học phần **Nhập môn Công nghệ phần mềm (IT3180 - Học kỳ 20261, Mã lớp 172281, Nhóm 11)** tại Trường Công nghệ Thông tin và Truyền thông, Đại học Bách khoa Hà Nội.
 
-Phần mềm phục vụ Ban quản trị chung cư BlueMoon trong công tác quản lý căn hộ, hộ gia đình, nhân khẩu, hồ sơ nhân sự nội bộ, thu phí – công nợ, phương tiện và báo cáo thống kê. Hệ thống gồm **JavaFX Desktop Client** kết nối qua REST API tới **Spring Boot Backend** theo kiến trúc Modular Monolith, lưu trữ tập trung trên MySQL 8.0 (hoặc H2 In-Memory khi phát triển cục bộ).
+Phần mềm phục vụ Ban quản trị chung cư BlueMoon trong công tác quản lý căn hộ, hộ gia đình, nhân khẩu, hồ sơ nhân sự nội bộ, thu phí - công nợ, phương tiện và báo cáo thống kê. Hệ thống gồm **JavaFX Desktop Client** kết nối qua REST API tới **Spring Boot Backend** theo kiến trúc Modular Monolith, lưu trữ tập trung trên MySQL 8.0 (hoặc H2 In-Memory khi phát triển cục bộ).
 
 ---
 
@@ -23,7 +23,7 @@ IT3180_20261_Nhom11/
 ├── launcher/                       # Mã nguồn trình khởi chạy giao diện Windows (BlueMoon.exe)
 ├── BlueMoon.exe                    # Ứng dụng khởi chạy 1-click (tự bật Backend + mở Desktop Client)
 ├── BlueMoon_SRS.docx               # Đặc tả yêu cầu phần mềm (SRS v1.0)
-├── WBS.xlsx                        # Bảng phân rã công việc và lộ trình Giai đoạn 1–4
+├── WBS.xlsx                        # Bảng phân rã công việc và lộ trình Giai đoạn 1-4
 ├── run-backend.bat                 # Kịch bản khởi chạy riêng Backend trên Windows
 ├── run-desktop.bat                 # Kịch bản khởi chạy riêng Desktop Client trên Windows
 └── test-portal.html                # Giao diện trình duyệt hỗ trợ kiểm thử nhanh REST API
@@ -56,7 +56,7 @@ mvn -version
 Tải tệp **`BlueMoon-v2.0.1-Windows-x64.exe`** trong mục **Releases** của repository (hoặc tự đóng gói tại `dist\BlueMoon-v2.0.1-Windows-x64.exe` bằng `launcher\build-release-exe.bat`), sau đó nháy đúp để chạy ngay trên mọi máy Windows 10/11 x64 mà không cần mạng Internet, không cần clone mã nguồn và không cần cài đặt JDK/Maven:
 
 1. Tệp `.exe` đã nhúng sẵn Java 21 Runtime tối giản (`jlink`), gói Backend, JavaFX Desktop Client và bộ dữ liệu mẫu `demo-seed.sql`.
-2. Màn hình tiến trình (**Setting things up**) tự giải nén gói chạy cục bộ ở lần mở đầu tiên, khởi động ngầm Backend trên cổng `8080`, mở thẳng cửa sổ **BlueMoon - Quản lý chung cư** và tự động tắt tiến trình Backend khi đóng cửa sổ ứng dụng.
+2. Màn hình chờ tối giản (**BLUEMOON** kèm thanh tiến trình mảnh bên dưới) tự giải nén gói chạy cục bộ ở lần mở đầu tiên, khởi động ngầm Backend trên cổng `8080`, mở thẳng cửa sổ **BlueMoon - Quản lý chung cư** và tự động tắt tiến trình Backend khi đóng cửa sổ ứng dụng.
 
 ### Cách 2: Chạy từ mã nguồn sau khi clone (`BlueMoon.exe` 28 KB hoặc dòng lệnh)
 
@@ -99,7 +99,7 @@ Hệ thống chỉ phục vụ nhân sự nội bộ được cấp tài khoản
 
 | Vai trò | Phạm vi quyền hạn chính |
 | :--- | :--- |
-| `ADMIN` | Quản lý tài khoản nội bộ và tra cứu/xuất Nhật ký thao tác (`AAS`), quản lý hồ sơ nhân sự và danh mục bộ phận/chức danh (`HRM`), cấu hình chính sách tính phí (`FIN`), tra cứu và xuất danh sách căn hộ/cư dân ở chế độ chỉ đọc (`HOM`), lập/xuất báo cáo nhân khẩu & biến động tháng và tra cứu tổng hợp toàn bộ các khối Cư trú – Công nợ – Phương tiện (`REP`). |
+| `ADMIN` | Quản lý tài khoản nội bộ và tra cứu/xuất Nhật ký thao tác (`AAS`), quản lý hồ sơ nhân sự và danh mục bộ phận/chức danh (`HRM`), cấu hình chính sách tính phí (`FIN`), tra cứu và xuất danh sách căn hộ/cư dân ở chế độ chỉ đọc (`HOM`), lập/xuất báo cáo nhân khẩu & biến động tháng và tra cứu tổng hợp toàn bộ các khối Cư trú - Công nợ - Phương tiện (`REP`). |
 | `RESIDENT_MANAGER` | Thêm, cập nhật, ngừng sử dụng căn hộ; quản lý chủ sở hữu/đại diện thuê, hộ gia đình, chủ hộ, nhân khẩu, tạm trú/tạm vắng, lịch sử biến động và cảnh báo hết hạn (`HOM`); quản lý phương tiện (`PRK`); lập và xuất Excel/PDF báo cáo tổng hợp nhân khẩu & biến động tháng, tra cứu tổng hợp khối Cư trú và Phương tiện (`REP`). |
 | `ACCOUNTANT` | Quản lý khoản thu, kỳ thu, nghĩa vụ thu, giao dịch thanh toán và công nợ (`FIN`); tra cứu và xuất danh sách căn hộ/hộ/nhân khẩu phục vụ thu phí (`HOM`); tra cứu tổng hợp khối Cư trú và Công nợ (`REP`, số CCCD/CMND được che dạng `****1234`). |
 

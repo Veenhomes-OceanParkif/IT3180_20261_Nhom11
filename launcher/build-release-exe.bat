@@ -16,7 +16,10 @@ set "PAYLOAD_ZIP=%ROOT%\dist\BlueMoon.payload.zip"
 set "STANDALONE_EXE=%ROOT%\dist\BlueMoon-v2.0.1-Windows-x64.exe"
 set "PORTABLE_ZIP=%ROOT%\dist\BlueMoon-v2.0.1-Windows-x64-Portable.zip"
 
-if exist "%ROOT%\dist" rmdir /s /q "%ROOT%\dist"
+if exist "%STAGE%" rmdir /s /q "%STAGE%"
+if exist "%PAYLOAD_ZIP%" del /q "%PAYLOAD_ZIP%"
+if exist "%STANDALONE_EXE%" del /q "%STANDALONE_EXE%"
+if exist "%PORTABLE_ZIP%" del /q "%PORTABLE_ZIP%"
 mkdir "%STAGE%\app\libs"
 
 echo [1/5] Dong goi Backend JAR (neu chua co)...

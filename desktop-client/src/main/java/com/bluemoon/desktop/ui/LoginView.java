@@ -17,7 +17,7 @@ public class LoginView extends VBox {
         setAlignment(Pos.CENTER);
         setSpacing(10);
         setPadding(new Insets(40));
-        setMaxWidth(360);
+        setMaxWidth(420);
 
         Label title = new Label("BlueMoon - Quản lý chung cư");
         title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
