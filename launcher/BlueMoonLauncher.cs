@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -94,6 +96,9 @@ namespace BlueMoonLauncher
 
     internal sealed class SplashLauncherForm : Form
     {
+        private const string EmbeddedPayloadName = "BlueMoon.payload.zip";
+        private const string ReleaseCacheFolder = "BlueMoon\\v2.0.1";
+
         private readonly Label _lblStage;
         private readonly Label _lblDetail;
         private readonly Label _lblPercent;
@@ -194,7 +199,7 @@ namespace BlueMoonLauncher
 
             _lblDetail = new Label
             {
-                Text = "Đang kiểm tra môi trường Java JDK 21...",
+                Text = "Đang kiểm tra gói chạy ứng dụng...",
                 Font = new Font("Segoe UI", 9F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(71, 85, 105),
                 AutoSize = false,
@@ -229,7 +234,6 @@ namespace BlueMoonLauncher
             infoBox.Controls.Add(lblAccounts);
             Controls.Add(infoBox);
 
-            // Allow dragging borderless window
             MouseDown += StartDrag;
             MouseMove += DoDrag;
             MouseUp += EndDrag;
@@ -316,93 +320,126 @@ namespace BlueMoonLauncher
         {
             try
             {
-                string rootDir = ResolveProjectRoot();
-                string backendDir = Path.Combine(rootDir, "backend");
-                string desktopDir = Path.Combine(rootDir, "desktop-client");
+                string javaHome;
+                string backendJar;
+                string desktopJar;
+                string desktopLibs;
+                string workDir;
 
-                if (!Directory.Exists(backendDir) || !Directory.Exists(desktopDir))
+                // MODE A: Single-file Offline Release EXE (with embedded BlueMoon.payload.zip)
+                Assembly asm = Assembly.GetExecutingAssembly();
+                bool hasEmbeddedBundle = asm.GetManifestResourceNames().Contains(EmbeddedPayloadName);
+
+                string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+                string siblingRuntime = Path.Combine(exeDir, "runtime", "bin", "java.exe");
+                string siblingBackend = Path.Combine(exeDir, "app", "bluemoon-backend.jar");
+
+                if (hasEmbeddedBundle)
                 {
-                    FailWithMessage("Không tìm thấy thư mục dự án",
-                        "BlueMoon.exe cần được đặt ở thư mục gốc của dự án (cùng cấp với thư mục backend và desktop-client).\r\n" +
-                        "Đường dẫn hiện tại: " + rootDir);
-                    return;
+                    string installDir = EnsureEmbeddedPayloadExtracted(asm);
+                    if (string.IsNullOrEmpty(installDir) || _cancelled) return;
+
+                    javaHome = Path.Combine(installDir, "runtime");
+                    backendJar = Path.Combine(installDir, "app", "bluemoon-backend.jar");
+                    desktopJar = Path.Combine(installDir, "app", "bluemoon-desktop.jar");
+                    desktopLibs = Path.Combine(installDir, "app", "libs");
+                    workDir = installDir;
+                }
+                // MODE B: Portable Offline Folder (BlueMoon.exe next to runtime/ and app/)
+                else if (File.Exists(siblingRuntime) && File.Exists(siblingBackend))
+                {
+                    UpdateProgress(25, "Setting things up — Gói chạy độc lập (Offline)...",
+                        "Đã nhận diện JRE 21 nhúng sẵn và gói ứng dụng cục bộ.");
+                    javaHome = Path.Combine(exeDir, "runtime");
+                    backendJar = siblingBackend;
+                    desktopJar = Path.Combine(exeDir, "app", "bluemoon-desktop.jar");
+                    desktopLibs = Path.Combine(exeDir, "app", "libs");
+                    workDir = exeDir;
+                }
+                // MODE C: Source Repository Mode (BlueMoon.exe in git repo root)
+                else
+                {
+                    string rootDir = ResolveProjectRoot();
+                    string backendDir = Path.Combine(rootDir, "backend");
+                    string desktopDir = Path.Combine(rootDir, "desktop-client");
+
+                    if (!Directory.Exists(backendDir) || !Directory.Exists(desktopDir))
+                    {
+                        FailWithMessage("Không tìm thấy gói ứng dụng",
+                            "BlueMoon.exe cần đi kèm thư mục app/ + runtime/ (bản Portable) hoặc đặt tại thư mục gốc mã nguồn.\r\n" +
+                            "Đường dẫn hiện tại: " + rootDir);
+                        return;
+                    }
+
+                    UpdateProgress(10, "Setting things up — Kiểm tra môi trường...", "Đang dò tìm Java JDK 21 trên máy...");
+                    javaHome = LocateJdk21();
+                    if (string.IsNullOrEmpty(javaHome))
+                    {
+                        FailWithMessage("Chưa tìm thấy Java JDK 21",
+                            "Chế độ chạy từ mã nguồn cần Java JDK 21 (hoặc sử dụng bản BlueMoon-v2.0.1-Windows-x64.exe trong GitHub Release để chạy offline không cần cài JDK).");
+                        return;
+                    }
+
+                    backendJar = Path.Combine(backendDir, "target", "bluemoon-backend-1.0.0-SNAPSHOT.jar");
+                    desktopJar = Path.Combine(desktopDir, "target", "bluemoon-desktop-1.0.0-SNAPSHOT.jar");
+                    desktopLibs = Path.Combine(desktopDir, "target", "runtime-libs");
+                    workDir = rootDir;
+
+                    bool needBackendBuild = !File.Exists(backendJar);
+                    bool needDesktopBuild = !File.Exists(desktopJar) || !Directory.Exists(desktopLibs)
+                                            || Directory.GetFiles(desktopLibs, "javafx-controls-*.jar").Length == 0;
+
+                    if (needBackendBuild || needDesktopBuild)
+                    {
+                        string mvnCmd = LocateMaven();
+                        if (string.IsNullOrEmpty(mvnCmd))
+                        {
+                            FailWithMessage("Chưa tìm thấy Apache Maven",
+                                "Lần chạy đầu tiên từ mã nguồn cần Apache Maven 3.9+ để biên dịch.\r\n" +
+                                "Nếu không muốn cài Maven/mạng, hãy tải bản BlueMoon-v2.0.1-Windows-x64.exe trong mục Releases.");
+                            return;
+                        }
+
+                        if (needBackendBuild && !_cancelled)
+                        {
+                            UpdateProgress(22, "Setting things up — Biên dịch lần đầu...",
+                                "Đang đóng gói máy chủ Backend (chỉ thực hiện lần đầu, khoảng 25–45 giây)...");
+                            string buildLog = Path.Combine(backendDir, "launcher-build.log");
+                            int code = RunHiddenCommand(mvnCmd, "-B -ntp -DskipTests package", backendDir, javaHome, buildLog);
+                            if (code != 0 || !File.Exists(backendJar))
+                            {
+                                FailWithMessage("Biên dịch Backend thất bại",
+                                    "Không thể đóng gói Backend qua Maven (mã lỗi " + code + ").\r\nXem chi tiết tại: " + buildLog);
+                                return;
+                            }
+                        }
+
+                        if (needDesktopBuild && !_cancelled)
+                        {
+                            UpdateProgress(42, "Setting things up — Chuẩn bị giao diện...",
+                                "Đang chuẩn bị thư viện giao diện JavaFX 21 (chỉ thực hiện lần đầu)...");
+                            string uiBuildLog = Path.Combine(desktopDir, "launcher-ui-build.log");
+                            int code = RunHiddenCommand(
+                                mvnCmd,
+                                "-B -ntp -DskipTests package dependency:copy-dependencies \"-DincludeScope=runtime\" \"-DoutputDirectory=target/runtime-libs\"",
+                                desktopDir, javaHome, uiBuildLog);
+                            if (code != 0 || !File.Exists(desktopJar))
+                            {
+                                FailWithMessage("Biên dịch Desktop Client thất bại",
+                                    "Không thể chuẩn bị gói giao diện JavaFX (mã lỗi " + code + ").\r\nXem chi tiết tại: " + uiBuildLog);
+                                return;
+                            }
+                        }
+                    }
                 }
 
-                // STEP 1: Locate JDK 21
-                UpdateProgress(10, "Setting things up — Kiểm tra môi trường...", "Đang dò tìm Java JDK 21 trên máy...");
-                string javaHome = LocateJdk21();
-                if (string.IsNullOrEmpty(javaHome))
-                {
-                    FailWithMessage("Chưa tìm thấy Java JDK 21",
-                        "Hệ thống cần cài đặt Java JDK 21 để khởi chạy.\r\n\r\n" +
-                        "Vui lòng cài JDK 21 (Adoptium Temurin / Oracle JDK 21) hoặc đặt biến môi trường JAVA_HOME trỏ tới thư mục JDK 21.");
-                    return;
-                }
+                if (_cancelled) return;
+
                 string javaExe = Path.Combine(javaHome, "bin", "java.exe");
                 string javawExe = Path.Combine(javaHome, "bin", "javaw.exe");
                 if (!File.Exists(javawExe)) javawExe = javaExe;
 
-                string backendJar = Path.Combine(backendDir, "target", "bluemoon-backend-1.0.0-SNAPSHOT.jar");
-                string desktopJar = Path.Combine(desktopDir, "target", "bluemoon-desktop-1.0.0-SNAPSHOT.jar");
-                string desktopLibs = Path.Combine(desktopDir, "target", "runtime-libs");
-
-                bool needBackendBuild = !File.Exists(backendJar);
-                bool needDesktopBuild = !File.Exists(desktopJar) || !Directory.Exists(desktopLibs)
-                                        || Directory.GetFiles(desktopLibs, "javafx-controls-*.jar").Length == 0;
-
-                string mvnCmd = null;
-                if (needBackendBuild || needDesktopBuild)
-                {
-                    mvnCmd = LocateMaven();
-                    if (string.IsNullOrEmpty(mvnCmd))
-                    {
-                        FailWithMessage("Chưa tìm thấy Apache Maven",
-                            "Lần chạy đầu tiên cần Apache Maven 3.9+ để biên dịch mã nguồn thành gói chạy.\r\n" +
-                            "Vui lòng cài Apache Maven và thêm vào PATH rồi mở lại BlueMoon.exe.");
-                        return;
-                    }
-                }
-
-                if (_cancelled) return;
-
-                // STEP 2: Build Backend JAR if first run
-                if (needBackendBuild)
-                {
-                    UpdateProgress(22, "Setting things up — Biên dịch lần đầu...",
-                        "Đang đóng gói máy chủ Backend (chỉ thực hiện lần đầu, khoảng 25–45 giây)...");
-                    string buildLog = Path.Combine(backendDir, "launcher-build.log");
-                    int code = RunHiddenCommand(mvnCmd, "-B -ntp -DskipTests package", backendDir, javaHome, buildLog);
-                    if (code != 0 || !File.Exists(backendJar))
-                    {
-                        FailWithMessage("Biên dịch Backend thất bại",
-                            "Không thể đóng gói Backend qua Maven (mã lỗi " + code + ").\r\nXem chi tiết tại: " + buildLog);
-                        return;
-                    }
-                }
-
-                if (_cancelled) return;
-
-                // STEP 3: Build Desktop runtime libs if first run
-                if (needDesktopBuild)
-                {
-                    UpdateProgress(42, "Setting things up — Chuẩn bị giao diện...",
-                        "Đang chuẩn bị thư viện giao diện JavaFX 21 (chỉ thực hiện lần đầu)...");
-                    string uiBuildLog = Path.Combine(desktopDir, "launcher-ui-build.log");
-                    int code = RunHiddenCommand(
-                        mvnCmd,
-                        "-B -ntp -DskipTests package dependency:copy-dependencies \"-DincludeScope=runtime\" \"-DoutputDirectory=target/runtime-libs\"",
-                        desktopDir, javaHome, uiBuildLog);
-                    if (code != 0 || !File.Exists(desktopJar))
-                    {
-                        FailWithMessage("Biên dịch Desktop Client thất bại",
-                            "Không thể chuẩn bị gói giao diện JavaFX (mã lỗi " + code + ").\r\nXem chi tiết tại: " + uiBuildLog);
-                        return;
-                    }
-                }
-
-                if (_cancelled) return;
-
-                // STEP 4: Start Backend if not already listening on 8080
+                // Start Backend if not already listening on 8080
                 if (IsBackendHealthy())
                 {
                     UpdateProgress(82, "Setting things up — Kết nối máy chủ...",
@@ -412,14 +449,15 @@ namespace BlueMoonLauncher
                 {
                     UpdateProgress(55, "Setting things up — Khởi động máy chủ...",
                         "Đang khởi động Backend trên cổng 8080 và nạp dữ liệu mẫu (demo-seed.sql)...");
-                    Directory.CreateDirectory(Path.Combine(backendDir, "target"));
-                    string runtimeLog = Path.Combine(backendDir, "target", "bluemoon-runtime.log");
+                    string logDir = Path.Combine(workDir, "logs");
+                    Directory.CreateDirectory(logDir);
+                    string runtimeLog = Path.Combine(logDir, "bluemoon-runtime.log");
 
                     ProcessStartInfo psi = new ProcessStartInfo
                     {
                         FileName = javaExe,
                         Arguments = "-Dfile.encoding=UTF-8 -jar \"" + backendJar + "\" --app.demo-seed.enabled=true",
-                        WorkingDirectory = backendDir,
+                        WorkingDirectory = workDir,
                         UseShellExecute = false,
                         CreateNoWindow = true,
                         RedirectStandardOutput = true,
@@ -469,7 +507,7 @@ namespace BlueMoonLauncher
                     }
                 }
 
-                // STEP 5: Launch JavaFX Desktop Client directly via javaw.exe
+                // Launch JavaFX Desktop Client directly via javaw.exe
                 UpdateProgress(92, "Setting things up — Mở giao diện...",
                     "Máy chủ đã sẵn sàng. Đang mở cửa sổ BlueMoon Desktop Client...");
 
@@ -481,7 +519,7 @@ namespace BlueMoonLauncher
                 {
                     FileName = javawExe,
                     Arguments = args,
-                    WorkingDirectory = desktopDir,
+                    WorkingDirectory = workDir,
                     UseShellExecute = false,
                     CreateNoWindow = true
                 };
@@ -494,7 +532,6 @@ namespace BlueMoonLauncher
                     return;
                 }
 
-                // Wait until JavaFX window appears (up to 10s), then hide splash
                 for (int i = 0; i < 40 && !_cancelled; i++)
                 {
                     if (_desktopProcess.HasExited)
@@ -523,7 +560,6 @@ namespace BlueMoonLauncher
                     }));
                 }
 
-                // Wait in background until user closes JavaFX Desktop window, then clean up Backend
                 _desktopProcess.WaitForExit();
                 CleanupSpawnedBackend();
 
@@ -536,6 +572,73 @@ namespace BlueMoonLauncher
             {
                 FailWithMessage("Lỗi khởi chạy BlueMoon", ex.Message);
             }
+        }
+
+        private string EnsureEmbeddedPayloadExtracted(Assembly asm)
+        {
+            string baseLocal = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string targetDir = Path.Combine(baseLocal, ReleaseCacheFolder);
+            string markerFile = Path.Combine(targetDir, ".ready-v2.0.1");
+            string expectedJava = Path.Combine(targetDir, "runtime", "bin", "java.exe");
+            string expectedBackend = Path.Combine(targetDir, "app", "bluemoon-backend.jar");
+
+            if (File.Exists(markerFile) && File.Exists(expectedJava) && File.Exists(expectedBackend))
+            {
+                UpdateProgress(35, "Setting things up — Gói chạy độc lập (Offline)...",
+                    "Đã sẵn sàng bộ chạy cục bộ tại " + targetDir);
+                return targetDir;
+            }
+
+            UpdateProgress(12, "Setting things up — Giải nén gói chạy Offline lần đầu...",
+                "Đang chuẩn bị Java 21 Runtime tối giản và ứng dụng (không cần mạng)...");
+
+            if (Directory.Exists(targetDir))
+            {
+                try { Directory.Delete(targetDir, true); } catch { }
+            }
+            Directory.CreateDirectory(targetDir);
+
+            using (Stream resStream = asm.GetManifestResourceStream(EmbeddedPayloadName))
+            {
+                if (resStream == null)
+                {
+                    FailWithMessage("Thiếu gói dữ liệu nhúng", "Không đọc được tài nguyên " + EmbeddedPayloadName);
+                    return null;
+                }
+                using (ZipArchive archive = new ZipArchive(resStream, ZipArchiveMode.Read))
+                {
+                    int total = Math.Max(1, archive.Entries.Count);
+                    int done = 0;
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (_cancelled) return null;
+                        string fullPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
+                        if (!fullPath.StartsWith(Path.GetFullPath(targetDir), StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        if (string.IsNullOrEmpty(entry.Name))
+                        {
+                            Directory.CreateDirectory(fullPath);
+                        }
+                        else
+                        {
+                            string parent = Path.GetDirectoryName(fullPath);
+                            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                            entry.ExtractToFile(fullPath, true);
+                        }
+                        done++;
+                        if (done % 15 == 0 || done == total)
+                        {
+                            int pct = 12 + (int)Math.Round(36.0 * done / total);
+                            UpdateProgress(pct, "Setting things up — Giải nén gói chạy Offline lần đầu...",
+                                string.Format("Đang cài đặt tệp hệ thống ({0}/{1})...", done, total));
+                        }
+                    }
+                }
+            }
+
+            File.WriteAllText(markerFile, DateTime.UtcNow.ToString("o"), Encoding.UTF8);
+            return targetDir;
         }
 
         private void CleanupSpawnedBackend()
@@ -655,7 +758,6 @@ namespace BlueMoonLauncher
                 catch { }
             }
 
-            // Also check java.exe on PATH
             string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
             foreach (string seg in pathEnv.Split(';'))
             {
@@ -701,7 +803,6 @@ namespace BlueMoonLauncher
                     if (p == null) return false;
                     string err = p.StandardError.ReadToEnd() + "\n" + p.StandardOutput.ReadToEnd();
                     p.WaitForExit(3000);
-                    // Look for version "21... or 22/23/24/25
                     foreach (string token in err.Split(new[] { '"', ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                     {
                         int dot = token.IndexOf('.');

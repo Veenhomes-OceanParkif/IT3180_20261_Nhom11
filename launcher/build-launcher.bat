@@ -12,6 +12,7 @@ echo Dang bien dich BlueMoon.exe...
 "%CSC%" /nologo /target:winexe /optimize+ /utf8output ^
     /out:"%ROOT%\BlueMoon.exe" ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
+    /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
     "%~dp0BlueMoonLauncher.cs"
 
 if %ERRORLEVEL% neq 0 (

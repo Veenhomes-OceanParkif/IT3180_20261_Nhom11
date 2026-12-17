@@ -51,12 +51,19 @@ mvn -version
 
 ## Khởi chạy nhanh & Tài khoản chạy thử
 
-### Cách 1: Chạy trọn gói 1-Click trên Windows (`BlueMoon.exe` — Khuyến nghị)
+### Cách 1: Tải bản `.exe` độc lập từ GitHub Releases (100% Offline, không cần cài Java/Maven)
 
-Nháy đúp trực tiếp tệp **`BlueMoon.exe`** ở thư mục gốc:
+Tải tệp **`BlueMoon-v2.0.1-Windows-x64.exe`** trong mục **Releases** của repository (hoặc tự đóng gói tại `dist\BlueMoon-v2.0.1-Windows-x64.exe` bằng `launcher\build-release-exe.bat`), sau đó nháy đúp để chạy ngay trên mọi máy Windows 10/11 x64 mà không cần mạng Internet, không cần clone mã nguồn và không cần cài đặt JDK/Maven:
 
-1. Màn hình tiến trình (**Setting things up**) tự động kiểm tra JDK 21, đóng gói bản dựng nếu chạy lần đầu, khởi động ngầm Backend trên cổng `8080` kèm bộ dữ liệu mẫu `demo-seed.sql` và mở thẳng cửa sổ **BlueMoon - Quản lý chung cư**.
-2. Khi đóng cửa sổ ứng dụng Desktop, `BlueMoon.exe` tự động dừng tiến trình Backend ngầm.
+1. Tệp `.exe` đã nhúng sẵn Java 21 Runtime tối giản (`jlink`), gói Backend, JavaFX Desktop Client và bộ dữ liệu mẫu `demo-seed.sql`.
+2. Màn hình tiến trình (**Setting things up**) tự giải nén gói chạy cục bộ ở lần mở đầu tiên, khởi động ngầm Backend trên cổng `8080`, mở thẳng cửa sổ **BlueMoon - Quản lý chung cư** và tự động tắt tiến trình Backend khi đóng cửa sổ ứng dụng.
+
+### Cách 2: Chạy từ mã nguồn sau khi clone (`BlueMoon.exe` 28 KB hoặc dòng lệnh)
+
+- **1-Click từ thư mục gốc mã nguồn:** Nháy đúp `BlueMoon.exe` tại thư mục gốc (yêu cầu máy có JDK 21; lần đầu cần Apache Maven để đóng gói `target/`).
+- **Chạy tách rời phục vụ phát triển:**
+  1. Khởi động Backend (`http://localhost:8080`): `.\run-backend.bat` (hoặc `cd backend` rồi `mvn spring-boot:run`).
+  2. Mở cửa sổ mới chạy Desktop Client: `.\run-desktop.bat` (hoặc `cd desktop-client` rồi `mvn javafx:run`).
 
 **Tài khoản mẫu sẵn dùng ngay (không cần đổi mật khẩu lần đầu):**
 
@@ -65,11 +72,6 @@ Nháy đúp trực tiếp tệp **`BlueMoon.exe`** ở thư mục gốc:
 | `ADMIN` | `admin` | `Admin@12345` | Quản lý tài khoản, Nhật ký thao tác, Hồ sơ nhân sự, Chính sách tính phí, Tra cứu tổng hợp 3 phân hệ |
 | `RESIDENT_MANAGER` | `quanly` | `Demo@12345` | Căn hộ (`B1501`, `K101` trống để tạo hộ mới), Hộ gia đình, Nhân khẩu, Tạm trú/Tạm vắng, Cảnh báo hết hạn, Phương tiện & Thẻ xe, Báo cáo cư dân tháng |
 | `ACCOUNTANT` | `ketoan` | `Demo@12345` | Loại khoản thu, Kỳ thu & Đợt đóng góp (`SVC-2026-12`, `DON-2026-12`), Sinh công nợ & phí xe, Thu/Hủy thanh toán, Bảng kê PDF/Excel, Thống kê |
-
-### Cách 2: Chạy tách rời qua dòng lệnh (phục vụ phát triển)
-
-1. Khởi động Backend (`http://localhost:8080`): `.\run-backend.bat` (hoặc `cd backend` rồi `mvn spring-boot:run`).
-2. Mở cửa sổ mới chạy Desktop Client: `.\run-desktop.bat` (hoặc `cd desktop-client` rồi `mvn javafx:run`).
 
 ### Kiểm thử tự động
 
