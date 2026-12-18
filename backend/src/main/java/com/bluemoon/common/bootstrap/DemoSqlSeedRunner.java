@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 
 /**
  * Nạp dữ liệu mẫu từ tệp SQL (mặc định classpath:db/demo/demo-seed.sql) khi khởi động ở chế độ demo
- * (app.demo-seed.enabled=true, bật sẵn trong run-backend.bat).
+ * (app.demo-seed.enabled=true, bật sẵn khi khởi chạy qua BlueMoon.exe).
  * Chạy sau AdminBootstrapRunner (@Order 10) và FinCatalogBootstrapRunner (@Order 20),
  * tự động bỏ qua nếu cơ sở dữ liệu đã có dữ liệu căn hộ để tránh trùng lặp.
  */
