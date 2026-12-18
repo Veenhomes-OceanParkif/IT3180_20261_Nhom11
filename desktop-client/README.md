@@ -8,8 +8,10 @@
 
 ## Khởi chạy
 
-1. Khởi động Backend ở cổng `8080` (qua `run-backend.bat` tại thư mục gốc hoặc `mvn spring-boot:run` trong `backend/`).
-2. Chạy ứng dụng JavaFX:
+- **Chạy nhanh 1-Click trên Windows:** Nháy đúp `BlueMoon.exe` ở thư mục gốc dự án để màn hình khởi tạo tự bật Backend (kèm dữ liệu mẫu `demo-seed.sql`) và mở thẳng cửa sổ JavaFX Desktop Client.
+- **Chạy tách rời khi phát triển:**
+  1. Khởi động Backend ở cổng `8080` (qua `run-backend.bat` tại thư mục gốc hoặc `mvn spring-boot:run` trong `backend/`).
+  2. Chạy ứng dụng JavaFX (`run-desktop.bat` hoặc lệnh dưới):
 
 ```powershell
 cd desktop-client
