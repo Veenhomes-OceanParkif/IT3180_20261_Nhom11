@@ -1,6 +1,6 @@
 -- ============================================================================
 -- BlueMoon Apartment Management System - Dữ liệu mẫu phục vụ Demo (v1.0.0)
--- Tự động nạp bởi DemoSqlSeedRunner khi khởi động bằng run-backend.bat
+-- Tự động nạp bởi DemoSqlSeedRunner khi khởi động qua BlueMoon.exe (--app.demo-seed.enabled=true)
 -- (--app.demo-seed.enabled=true). KHÔNG gán cứng cột id để AUTO_INCREMENT
 -- tự tăng chuẩn xác, bảo đảm nhập thêm bản ghi khi demo không trùng khóa chính.
 --

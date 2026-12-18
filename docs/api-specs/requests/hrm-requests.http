@@ -1,6 +1,6 @@
 ### ============================================================
 ### Sprint 1 - HRM API Requests (UC-HRM-001, FR-HRM-004)
-### Chỉ ADMIN. Chạy backend trước: run-backend.bat
+### Chỉ ADMIN. Khởi chạy Backend trước (BlueMoon.exe hoặc mvn spring-boot:run)
 ### ============================================================
 
 @baseUrl = http://localhost:8080/api/v1

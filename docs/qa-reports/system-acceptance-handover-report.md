@@ -26,12 +26,12 @@
 | :---: | :--- | :--- | :--- |
 | 1 | Mã nguồn Spring Boot Backend (Java 21, Flyway `V1`–`V10`) | `backend/` | `280` tệp nguồn, `52` tệp kiểm thử; `ProductionSecurityGuard` chặn khởi động Production nếu dùng khóa mặc định |
 | 2 | Mã nguồn JavaFX 21 Desktop Client | `desktop-client/` | `27` tệp nguồn biên dịch sạch, hỗ trợ đầy đủ 3 vai trò và `DesktopLauncher` phục vụ đóng gói `jpackage` |
-| 3 | Dữ liệu mẫu tự động nạp khi demo (`run-backend.bat`) | `backend/src/main/resources/db/demo/demo-seed.sql`, `run-backend.bat`, `run-desktop.bat` | Không gán cứng khóa chính `id`, hỗ trợ nhập thêm dữ liệu mới không trùng `AUTO_INCREMENT` |
+| 3 | Trình khởi chạy 1-click & dữ liệu mẫu tự động nạp | `BlueMoon.exe`, `launcher/`, `backend/src/main/resources/db/demo/demo-seed.sql` | Khởi chạy tự động Backend + Desktop Client, không gán cứng khóa chính `id`, hỗ trợ nhập thêm dữ liệu mới không trùng `AUTO_INCREMENT` |
 | 4 | Công cụ di chuyển & làm sạch dữ liệu cư dân (`WBS 4.2.1`) | `infra/scripts/hom-migration/` | Pipeline Python kèm bộ kiểm thử chuẩn hóa, kiểm tra định dạng và sinh SQL |
-| 5 | Hạ tầng Production Docker, MySQL 8.0, TLS, Backup/Restore & đóng gói `.exe`/`.jar` (`WBS 4.2.2`) | `backend/Dockerfile.production`, `infra/docker/compose.production*.yml`, `infra/docker/*.ps1`, [Phase4_Production_Deployment_Guide.md](../deployment/Phase4_Production_Deployment_Guide.md), [Phase4_Deployment_Verification_Report.md](../deployment/Phase4_Deployment_Verification_Report.md) | Đã có kịch bản tự động tạo chứng chỉ TLS, sao lưu/khôi phục MySQL và đóng gói bộ cài Windows |
-| 6 | Báo cáo kiểm thử bảo mật OWASP & tối ưu hiệu năng 50 CCU (`WBS 4.1`) | [Phase4_Security_Performance_Report.md](Phase4_Security_Performance_Report.md) | 7/7 hạng mục OWASP đạt; 1.600 requests ở 50 CCU đạt 0% lỗi và đạt toàn bộ SLA `< 1s / < 2s / < 5s` |
-| 7 | Tài liệu hướng dẫn sử dụng & đào tạo cán bộ BQT (`WBS 4.3.1`, `4.3.2`) | [BlueMoon_User_Manual.md](BlueMoon_User_Manual.md), [BQT_Operations_Training_Guide.md](BQT_Operations_Training_Guide.md), [Phase4_BQT_Training_Curriculum.md](Phase4_BQT_Training_Curriculum.md), [Phase4_Training_Handover_Checklist.md](Phase4_Training_Handover_Checklist.md) | Phủ đầy đủ quy trình vận hành cho `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` |
-| 8 | Tài liệu đặc tả, kiến trúc & quản lý dự án | [BlueMoon_SRS.docx](../../BlueMoon_SRS.docx), [WBS.xlsx](../../WBS.xlsx), `docs/api-specs/`, `docs/architecture/` | Đồng bộ 100% tiến độ WBS và đặc tả API |
+| 5 | Hạ tầng Production Docker, MySQL 8.0, TLS, Backup/Restore & đóng gói `.exe`/`.jar` (`WBS 4.2.2`) | `backend/Dockerfile.production`, `infra/docker/compose.production*.yml`, `infra/docker/*.ps1`, [production-deployment-guide.md](../deployment/production-deployment-guide.md), [deployment-verification-report.md](../deployment/deployment-verification-report.md) | Đã có kịch bản tự động tạo chứng chỉ TLS, sao lưu/khôi phục MySQL và đóng gói bộ cài Windows |
+| 6 | Báo cáo kiểm thử bảo mật OWASP & tối ưu hiệu năng 50 CCU (`WBS 4.1`) | [security-and-performance-report.md](security-and-performance-report.md) | 7/7 hạng mục OWASP đạt; 1.600 requests ở 50 CCU đạt 0% lỗi và đạt toàn bộ SLA `< 1s / < 2s / < 5s` |
+| 7 | Tài liệu hướng dẫn sử dụng & đào tạo cán bộ BQT (`WBS 4.3.1`, `4.3.2`) | [bluemoon-user-manual.md](../user-guides/bluemoon-user-manual.md), [bqt-operations-training-guide.md](../user-guides/bqt-operations-training-guide.md), [bqt-training-curriculum.md](../user-guides/bqt-training-curriculum.md), [training-handover-checklist.md](../user-guides/training-handover-checklist.md) | Phủ đầy đủ quy trình vận hành cho `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` |
+| 8 | Tài liệu đặc tả, kiến trúc & quản lý dự án | [docs/README.md](../README.md), [interview-minutes-hom.md](../requirements/interview-minutes-hom.md), `docs/api-specs/`, `docs/architecture/` | Đồng bộ 100% đặc tả API, thiết kế kiến trúc và hồ sơ SRS/WBS bàn giao |
 
 ---
 
@@ -73,13 +73,13 @@ I. THÀNH PHẦN THAM DỰ
 
 II. NỘI DUNG BÀN GIAO VÀ NGHIỆM THU
 1. Toàn bộ mã nguồn Backend (Spring Boot 3.3.5, Java 21, Flyway V1–V10) và ứng dụng
-   Desktop Client (JavaFX 21) đạt 30/30 Use Cases theo đặc tả BlueMoon_SRS.docx.
+   Desktop Client (JavaFX 21) đạt 30/30 Use Cases theo đặc tả SRS v1.0.
 2. Kết quả kiểm thử tự động đạt yêu cầu (Unit/Integration/E2E), kiểm thử bảo mật OWASP
    đạt 7/7 tiêu chí và kiểm thử tải 50 CCU đạt 0% lỗi trên toàn bộ ngưỡng SLA <1s/<2s/<5s.
 3. Bộ công cụ di chuyển dữ liệu cư dân (WBS 4.2.1), bộ kịch bản triển khai Production
    MySQL 8.0 + TLS + Backup/Restore + đóng gói bộ cài Desktop (WBS 4.2.2).
-4. Toàn bộ tài liệu hướng dẫn sử dụng (BlueMoon_User_Manual.md), tài liệu đào tạo
-   (BQT_Operations_Training_Guide.md, Phase4_BQT_Training_Curriculum.md) và xác nhận
+4. Toàn bộ tài liệu hướng dẫn sử dụng (bluemoon-user-manual.md), tài liệu đào tạo
+   (bqt-operations-training-guide.md, bqt-training-curriculum.md) và xác nhận
    hoàn thành đào tạo cán bộ BQT (WBS 4.3.2).
 
 III. KẾT LUẬN
