@@ -25,14 +25,15 @@ backend/
     │   │   ├── aas/                    # Xác thực JWT, phân quyền RBAC, tài khoản nội bộ
     │   │   ├── hom/                    # Căn hộ, chủ sở hữu, hộ gia đình, nhân khẩu, tạm trú/tạm vắng
     │   │   ├── hrm/                    # Hồ sơ nhân sự, bộ phận, chức danh
-    │   │   ├── fin/                    # Loại khoản thu & Chính sách tính phí (UC-FIN-001, UC-FIN-002)
-    │   │   ├── prk/                    # Khung package phân hệ Phương tiện & Thẻ xe (Sprint 3)
-    │   │   └── rep/                    # Tra cứu tổng hợp đa phân hệ (UC-REP-002) & Báo cáo
+    │   │   ├── fin/                    # Khoản thu, chính sách giá, kỳ thu, công nợ, thanh toán & bảng kê (UC-FIN-001..008)
+    │   │   ├── prk/                    # Đăng ký phương tiện, thẻ gửi xe & tính phí xe liên phân hệ (UC-PRK-001..004)
+    │   │   └── rep/                    # Thống kê thu phí, tra cứu tổng hợp & báo cáo nhân khẩu (UC-REP-001..004)
     │   └── resources/
     │       ├── application.yml
     │       ├── static/index.html       # Trang kiểm thử API nội bộ
-    │       └── db/migration/           # Kịch bản Flyway V1 (AAS), V2 (HOM), V3 (HRM), V4 (FIN)
-    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp (127 test)
+    │       ├── db/demo/demo-seed.sql   # Kịch bản nạp dữ liệu mẫu tự động khi chạy thử/đào tạo
+    │       └── db/migration/           # Kịch bản Flyway V1-V10 (AAS, HOM, HRM, FIN, PRK, REP)
+    └── test/java/com/bluemoon/         # Bộ kiểm thử đơn vị và kiểm thử tích hợp toàn hệ thống (304+ test)
 ```
 
 ---
@@ -115,7 +116,7 @@ backend/
 | `PUT` | `/api/v1/hrm/employees/{id}` | `ADMIN` | Cập nhật thông tin và trạng thái làm việc (`WORKING`, `ON_LEAVE`, `RESIGNED`) |
 | `DELETE` | `/api/v1/hrm/employees/{id}` | `ADMIN` | Xóa mềm sang `RESIGNED` (từ chối `409` nếu hồ sơ đang gắn với tài khoản) |
 
-### 5. Loại khoản thu & Chính sách tính phí (`UC-FIN-001`, `UC-FIN-002`)
+### 5. Thu phí, Kỳ thu, Thanh toán & Bảng kê (`UC-FIN-001` .. `UC-FIN-008`)
 
 | Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
 | :--- | :--- | :--- | :--- |
@@ -129,11 +130,24 @@ backend/
 | `GET` | `/api/v1/fin/fee-policies/{id}` | `ADMIN`, `ACCOUNTANT` | Chi tiết một bản ghi chính sách tính phí |
 | `POST` | `/api/v1/fin/fee-policies` | `ADMIN` | Tạo phiên bản chính sách tính phí mới (kiểm tra chống chồng lấn) |
 | `PATCH` | `/api/v1/fin/fee-policies/{id}/end` | `ADMIN` | Kết thúc hiệu lực một chính sách tính phí |
+| `GET` / `POST` | `/api/v1/fin/billing-cycles` | `ADMIN`, `ACCOUNTANT` | Quản lý kỳ thu định kỳ và đợt đóng góp tự nguyện (`UC-FIN-003`) |
+| `POST` | `/api/v1/fin/billing-cycles/{id}/generate` | `ACCOUNTANT` | Xem trước & sinh nghĩa vụ thu kèm Snapshot đơn giá/diện tích/phương tiện (`UC-FIN-004`) |
+| `GET` / `POST` | `/api/v1/fin/payments`, `/api/v1/fin/payments/{id}/void` | `ACCOUNTANT` | Ghi nhận thanh toán, kiểm soát khóa lạc quan & hủy biên lai (`UC-FIN-005`, `UC-FIN-006`) |
+| `GET` | `/api/v1/fin/debts`, `/api/v1/fin/statements/export` | `ADMIN`, `ACCOUNTANT` | Theo dõi công nợ và xuất bảng kê/thông báo thu phí PDF/Excel (`UC-FIN-007`, `UC-FIN-008`) |
 
-### 6. Tra cứu tổng hợp & Báo cáo thống kê (`UC-REP-001` .. `UC-REP-004`)
+### 6. Phương tiện & Thẻ gửi xe (`UC-PRK-001` .. `UC-PRK-004`)
 
 | Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
 | :--- | :--- | :--- | :--- |
+| `GET` / `POST` / `PATCH` | `/api/v1/prk/vehicles/**` | `RESIDENT_MANAGER` | Quản lý danh sách phương tiện nội bộ, trạng thái hoạt động và lịch sử (`UC-PRK-001`) |
+| `GET` / `POST` | `/api/v1/prk/registrations/**` | `RESIDENT_MANAGER` | Tiếp nhận, phê duyệt hoặc từ chối hồ sơ đăng ký gửi xe (`UC-PRK-002`) |
+| `GET` / `POST` | `/api/v1/prk/cards/**` | `RESIDENT_MANAGER` | Cấp phát, thu hồi và báo mất thẻ gửi xe gắn với phương tiện (`UC-PRK-003`, `UC-PRK-004`) |
+
+### 7. Tra cứu tổng hợp & Báo cáo thống kê (`UC-REP-001` .. `UC-REP-004`)
+
+| Phương thức | Đường dẫn | Quyền truy cập | Chức năng |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/rep/fee-statistics/**` | `ADMIN`, `ACCOUNTANT` | Thống kê kết quả thu phí định kỳ & đóng góp tự nguyện kèm xuất CSV (`UC-REP-001`) |
 | `GET` | `/api/v1/rep/unified-search?query=...` | `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` | Tra cứu nhanh theo mã căn hộ hoặc CCCD/CMND (lọc khối Cư trú/Công nợ/Phương tiện theo vai trò) |
 | `GET` | `/api/v1/rep/resident-reports?period=...` | `ADMIN`, `RESIDENT_MANAGER` | Báo cáo tổng hợp hộ, nhân khẩu, giới tính, nhóm tuổi (`LC1`), tạm trú/tạm vắng và biến động trong tháng (`UC-REP-003`) |
 | `GET` | `/api/v1/rep/resident-reports/export` | `ADMIN`, `RESIDENT_MANAGER` | Xuất báo cáo nhân khẩu & biến động ra Excel (`.xlsx`) hoặc PDF (`.pdf`) theo biểu mẫu `GENERAL` / `AUTHORITY` kèm ghi Audit Log (`UC-REP-004`) |

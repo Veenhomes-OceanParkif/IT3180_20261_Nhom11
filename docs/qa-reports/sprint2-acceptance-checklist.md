@@ -3,7 +3,7 @@
 Người thực hiện: Đỗ Xuân Mạnh  |  Ngày: 11/12/2026  |  Nhánh: `feature/sprint2-fin008`
 
 ## 0. Chuẩn bị
-1. Chạy Backend (`run-backend.bat`), sau đó chạy Desktop (`run-desktop.bat`).
+1. Khởi chạy ứng dụng qua `BlueMoon.exe` (hoặc chạy Backend với `mvn spring-boot:run` rồi chạy `mvn javafx:run` trong `desktop-client/`).
 2. Đăng nhập `admin` / `Admin@12345` (đổi mật khẩu bắt buộc lần đầu).
 3. Vào tab **Tài khoản**, tạo 2 tài khoản: `ketoan01` (ACCOUNTANT) và `canbo01` (RESIDENT_MANAGER). Đăng nhập từng tài khoản và đổi mật khẩu lần đầu.
 4. Dữ liệu mẫu (do `canbo01` tạo): căn hộ `A1205` (85,50 m², APARTMENT) kèm hộ `HH-A1205` có chủ hộ; căn hộ `B0101` (60,00 m²) kèm hộ `HH-B0101`.

@@ -11,22 +11,22 @@
 | :---: | :--- | :--- | :---: | :--- |
 | 1 | Mã nguồn & gói chạy Backend (`v2.0.1`, Flyway `V1`–`V10`) | `backend/` (`299/299` test pass) | [x] Sẵn sàng | Đã tối ưu HikariCP cho 50 CCU |
 | 2 | Ứng dụng Desktop Client JavaFX 21 (đủ 10 tab theo RBAC) | `desktop-client/` (`26/26` file biên dịch sạch) | [x] Sẵn sàng | Đã tích hợp `PRK` & `FIN` phí xe |
-| 3 | Báo cáo An toàn thông tin & Hiệu năng 50 CCU (`WBS 4.1`) | [Phase4_Security_Performance_Report.md](Phase4_Security_Performance_Report.md) | [x] Sẵn sàng | 7/7 OWASP đạt, 1.600 req 0 lỗi |
-| 4 | Đặc tả REST API đầy đủ các phân hệ (`AAS`, `HOM`, `HRM`, `FIN`, `REP`) | `docs/api-specs/*.md` & `*.http` | [x] Sẵn sàng | Có bộ `.http` chạy thử trực tiếp |
+| 3 | Báo cáo An toàn thông tin & Hiệu năng 50 CCU (`WBS 4.1`) | [security-and-performance-report.md](../qa-reports/security-and-performance-report.md) | [x] Sẵn sàng | 7/7 OWASP đạt, 1.600 req 0 lỗi |
+| 4 | Đặc tả REST API đầy đủ các phân hệ (`AAS`, `HOM`, `HRM`, `FIN`, `REP`) | `docs/api-specs/*.md` & `docs/api-specs/requests/*.http` | [x] Sẵn sàng | Có bộ `.http` chạy thử trực tiếp |
 | 5 | Tài liệu thiết kế kỹ thuật tách theo module (`HOM`, `REP`) | [hom-design.md](../architecture/hom-design.md), [rep-resident-report-design.md](../architecture/rep-resident-report-design.md) | [x] Sẵn sàng | Kèm sơ đồ Mermaid & ma trận test |
-| 6 | Hướng dẫn vận hành cho cán bộ BQT (`v2.0.1`) | [BQT_Operations_Training_Guide.md](BQT_Operations_Training_Guide.md) | [x] Sẵn sàng | Đủ 3 vai trò `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` |
-| 7 | Giáo trình & Kịch bản thực hành đào tạo 90 phút (`WBS 4.3.2`) | [Phase4_BQT_Training_Curriculum.md](Phase4_BQT_Training_Curriculum.md) | [x] Sẵn sàng | Gồm 5 bài Lab thực hành trên `demo-seed.sql` |
-| 8 | Kịch bản kiểm tra trước khi Go-Live Production (`WBS 4.2.2`) | Đổi `JWT_SECRET`, `NATIONAL_ID_AES_KEY`, `NATIONAL_ID_HMAC_KEY`, bật HTTPS | [ ] Thực hiện khi triển khai server thật | Xem mục khuyến nghị tại `Phase4_Security_Performance_Report.md` |
+| 6 | Hướng dẫn vận hành cho cán bộ BQT (`v2.0.1`) | [bqt-operations-training-guide.md](bqt-operations-training-guide.md) | [x] Sẵn sàng | Đủ 3 vai trò `ADMIN`, `RESIDENT_MANAGER`, `ACCOUNTANT` |
+| 7 | Giáo trình & Kịch bản thực hành đào tạo 90 phút (`WBS 4.3.2`) | [bqt-training-curriculum.md](bqt-training-curriculum.md) | [x] Sẵn sàng | Gồm 5 bài Lab thực hành trên `demo-seed.sql` |
+| 8 | Kịch bản kiểm tra trước khi Go-Live Production (`WBS 4.2.2`) | Đổi `JWT_SECRET`, `NATIONAL_ID_AES_KEY`, `NATIONAL_ID_HMAC_KEY`, bật HTTPS | [ ] Thực hiện khi triển khai server thật | Xem mục khuyến nghị tại `../qa-reports/security-and-performance-report.md` |
 
 ---
 
 ## 2. Checklist Kiểm chứng Trước Buổi Đào tạo (Pre-Training Verification)
 
-- [ ] Máy chủ đào tạo khởi chạy thành công `run-backend.bat` (chế độ `demo-seed.sql`) không lỗi Flyway.
+- [ ] Máy chủ đào tạo khởi chạy thành công ứng dụng qua `BlueMoon.exe` (hoặc Backend ở chế độ `demo-seed.sql`) không lỗi cơ sở dữ liệu.
 - [ ] Máy trạm học viên mở được ứng dụng JavaFX Desktop Client kết nối tới `http://<IP_MAY_CHU>:8080`.
 - [ ] Xác nhận đăng nhập thành công cả 3 tài khoản mẫu: `admin`, `quanly`, `ketoan`.
 - [ ] Xác nhận máy trạm có sẵn Microsoft Excel / LibreOffice Calc và trình đọc PDF để mở tệp xuất từ `UC-REP-003`, `UC-REP-004` và sao kê `FIN`.
-- [ ] Phát bản in hoặc bản mềm [BQT_Operations_Training_Guide.md](BQT_Operations_Training_Guide.md) và [Phase4_BQT_Training_Curriculum.md](Phase4_BQT_Training_Curriculum.md) cho từng nhóm cán bộ.
+- [ ] Phát bản in hoặc bản mềm [bqt-operations-training-guide.md](bqt-operations-training-guide.md) và [bqt-training-curriculum.md](bqt-training-curriculum.md) cho từng nhóm cán bộ.
 
 ---
 
@@ -65,8 +65,8 @@ I. THÀNH PHẦN THAM DỰ
    - Ông/Bà ...................................... – Kế toán viên (ACCOUNTANT)
 
 II. NỘI DUNG ĐÃ ĐÀO TẠO VÀ BÀN GIAO
-1. Đã tổ chức buổi đào tạo thực hành 90 phút theo giáo trình Phase4_BQT_Training_Curriculum.md.
-2. Đã bàn giao trọn bộ tài liệu hướng dẫn vận hành (BQT_Operations_Training_Guide.md),
+1. Đã tổ chức buổi đào tạo thực hành 90 phút theo giáo trình bqt-training-curriculum.md.
+2. Đã bàn giao trọn bộ tài liệu hướng dẫn vận hành (bqt-operations-training-guide.md),
    đặc tả API, tài liệu thiết kế kỹ thuật và báo cáo kiểm thử bảo mật – hiệu năng (WBS 4.1).
 3. Cán bộ BQT thuộc cả 3 vai trò (ADMIN, RESIDENT_MANAGER, ACCOUNTANT) đã thực hành độc lập
    đạt 100% các bài Lab nghiệp vụ theo tiêu chí NFR-USA-001 (≤ 2 giờ làm quen).

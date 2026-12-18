@@ -112,4 +112,4 @@ Giữ volume để lần khởi động sau còn dữ liệu. Không xóa Docker
 
 ## 8. Bàn giao
 
-Chỉ commit mã nguồn, script, cấu hình mẫu không có bí mật và tài liệu. Không commit .env.production.local, production-tls, backups, dist, target, log, private key, database dump hay mật khẩu. Đối chiếu danh sách file staged trước commit; dùng nhánh feature và PR vào main. Chia sẻ bộ cài qua kênh bàn giao riêng nếu nhóm cần. Tài liệu kết quả kiểm thử: [Phase4_Deployment_Verification_Report.md](Phase4_Deployment_Verification_Report.md).
+Chỉ commit mã nguồn, script, cấu hình mẫu không có bí mật và tài liệu. Không commit .env.production.local, production-tls, backups, dist, target, log, private key, database dump hay mật khẩu. Đối chiếu danh sách file staged trước commit; dùng nhánh feature và PR vào main. Chia sẻ bộ cài qua kênh bàn giao riêng nếu nhóm cần. Tài liệu kết quả kiểm thử: [deployment-verification-report.md](deployment-verification-report.md).

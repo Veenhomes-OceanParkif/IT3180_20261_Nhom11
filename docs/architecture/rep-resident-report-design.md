@@ -86,4 +86,4 @@ sequenceDiagram
 | `ResidentExportProvidersTest` | Unit | Kiểm tra `reportType`, `paramKeys`, phân quyền `allowedRoles` và cơ chế ẩn/hiện cột `sensitive` giữa mẫu `GENERAL` với `RESIDENT_AUTHORITY` / `RESIDENT_CHANGES_AUTHORITY`. |
 | `ResidentReportIntegrationTest` | Integration | E2E MockMvc cho `UC-REP-003` & `UC-REP-004`: truy vấn JSON theo tháng, chặn `403` với `ACCOUNTANT`, xuất `.xlsx` đủ 3 sheet, xuất `.pdf` có header `%PDF-`, và xác nhận bản ghi Audit Log. |
 
-> **Xem thêm:** Đặc tả chi tiết hợp đồng REST API tại [rep-resident-report-api.md](../api-specs/rep-resident-report-api.md) và bộ request mẫu chạy thử tại [Sprint3_REP003_API_Requests.http](../api-specs/Sprint3_REP003_API_Requests.http).
+> **Xem thêm:** Đặc tả chi tiết hợp đồng REST API tại [rep-resident-report-api.md](../api-specs/rep-resident-report-api.md) và bộ request mẫu chạy thử tại [rep-resident-report-requests.http](../api-specs/requests/rep-resident-report-requests.http).

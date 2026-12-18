@@ -3,7 +3,7 @@
 **Người phụ trách:** Vitou
 **Hạng mục WBS:** Thiết lập môi trường máy chủ Java Backend + MySQL + SSL/Backup & Đóng gói .exe/.jar.
 **Ngày ghi nhận:** 15/12/2026 (giờ Việt Nam).
-**Căn cứ:** BlueMoon_SRS.docx trong repository và kết quả terminal/ảnh màn hình do người thực hiện cung cấp. Báo cáo không thay thế nghiệm thu trên hạ tầng thực tế.
+**Căn cứ:** Tài liệu Đặc tả yêu cầu phần mềm SRS v1.0 và kết quả terminal/ảnh màn hình do người thực hiện cung cấp. Báo cáo không thay thế nghiệm thu trên hạ tầng thực tế.
 
 ## 1. Kết quả theo yêu cầu SRS
 
@@ -53,4 +53,4 @@ Hai tệp không đưa vào Git. Đối chiếu lại file .sha256 ở dist nế
 
 ## 5. Kết luận
 
-Đã hoàn thiện và kiểm thử các deliverable triển khai theo mô hình production cục bộ. Sẵn sàng rà soát mã nguồn và gửi PR sau kiểm tra cuối. Chưa khẳng định đạt toàn bộ tiêu chí nghiệm thu production thực tế; các mục còn mở cần phối hợp với nhóm vận hành. Hướng dẫn chi tiết tại [Phase4_Production_Deployment_Guide.md](Phase4_Production_Deployment_Guide.md).
+Đã hoàn thiện và kiểm thử các deliverable triển khai theo mô hình production cục bộ. Sẵn sàng rà soát mã nguồn và gửi PR sau kiểm tra cuối. Chưa khẳng định đạt toàn bộ tiêu chí nghiệm thu production thực tế; các mục còn mở cần phối hợp với nhóm vận hành. Hướng dẫn chi tiết tại [production-deployment-guide.md](production-deployment-guide.md).

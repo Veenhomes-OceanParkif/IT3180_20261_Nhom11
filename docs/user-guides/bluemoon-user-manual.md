@@ -6,7 +6,7 @@
 > **Ứng dụng:** BlueMoon Desktop Client (chạy trên Windows 10/11, giao diện tiếng Việt)
 > **Không áp dụng cho cư dân:** cư dân không có tài khoản và không dùng phần mềm này.
 
-Tài liệu này là **sổ tay tra cứu theo công việc**: mỗi mục cho biết *làm gì, bấm ở đâu, hệ thống kiểm tra gì, lỗi thường gặp*. Buổi đào tạo thực hành 90 phút nằm ở tài liệu riêng ([Giáo trình đào tạo](Phase4_BQT_Training_Curriculum.md)); danh sách nghiệm thu bàn giao ở [Checklist bàn giao](Phase4_Training_Handover_Checklist.md).
+Tài liệu này là **sổ tay tra cứu theo công việc**: mỗi mục cho biết *làm gì, bấm ở đâu, hệ thống kiểm tra gì, lỗi thường gặp*. Buổi đào tạo thực hành 90 phút nằm ở tài liệu riêng ([Giáo trình đào tạo](bqt-training-curriculum.md)); danh sách nghiệm thu bàn giao ở [Checklist bàn giao](training-handover-checklist.md).
 
 ---
 
@@ -60,8 +60,8 @@ Phần mềm gồm hai phần chạy cùng nhau: **máy chủ (Backend)** và **
 
 - **Cài đặt thật (production):** bộ phận kỹ thuật cài Backend trên máy chủ BQT với cơ sở dữ liệu MySQL, đặt lịch sao lưu hằng ngày và bàn giao tệp cài đặt Desktop. Nhân sự BQT chỉ mở ứng dụng Desktop.
 - **Chạy thử / đào tạo trên một máy:**
-  1. Nhấp đúp `run-backend.bat`, chờ cửa sổ hiện dòng `Started BlueMoonApplication` (có nạp dữ liệu mẫu khi chạy chế độ demo).
-  2. Nhấp đúp `run-desktop.bat` để mở ứng dụng.
+  1. Nhấp đúp tệp `BlueMoon.exe` tại thư mục gốc (hoặc bản độc lập `BlueMoon-v2.0.1-Windows-x64.exe`), chờ thanh tiến trình dưới chữ `BLUEMOON` hoàn tất để hệ thống tự bật máy chủ kèm dữ liệu mẫu `demo-seed.sql` và mở cửa sổ đăng nhập.
+  2. Nếu muốn chạy tách rời bằng dòng lệnh, khởi chạy `mvn spring-boot:run "-Dspring-boot.run.arguments=--app.demo-seed.enabled=true"` trong `backend/` rồi chạy `mvn javafx:run` trong `desktop-client/`.
   3. Nếu máy chủ ở máy khác, người kỹ thuật cấu hình địa chỉ máy chủ (tham số `-Dbluemoon.api=http://<IP>:8080` hoặc biến `BLUEMOON_API`).
 
 > **Cảnh báo dữ liệu:** ở chế độ chạy thử mặc định, dữ liệu **chỉ nằm trong bộ nhớ** — tắt Backend là mất hết. Tuyệt đối không dùng chế độ này để lưu dữ liệu thật của chung cư.

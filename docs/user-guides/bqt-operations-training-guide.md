@@ -9,11 +9,11 @@
 ## 1. Khởi động Hệ thống & Đăng nhập Lần đầu
 
 ### 1.1. Khởi chạy trên máy trạm Windows
-1. **Khởi chạy máy chủ Backend** (trên máy chủ nội bộ hoặc máy đào tạo cục bộ):
-   - Nhấp đúp tệp `run-backend.bat` ở thư mục gốc dự án (tự động nạp dữ liệu mẫu `demo-seed.sql` khi chạy chế độ demo/đào tạo) hoặc chạy `mvn spring-boot:run` trong `backend/`.
-   - Chờ đến khi cửa sổ dòng lệnh hiển thị `Started BlueMoonApplication`.
-2. **Khởi chạy ứng dụng Desktop Client**:
-   - Mở terminal tại `desktop-client/` và chạy `mvn javafx:run` (hoặc chạy tệp đóng gói `.jar` bàn giao).
+1. **Khởi chạy nhanh 1-click trên máy đào tạo cục bộ**:
+   - Nhấp đúp tệp `BlueMoon.exe` ở thư mục gốc dự án (hoặc tệp độc lập `BlueMoon-v2.0.1-Windows-x64.exe`). Trình khởi chạy sẽ tự động bật máy chủ Backend kèm dữ liệu mẫu `demo-seed.sql` và mở cửa sổ Desktop Client.
+2. **Khởi chạy tách rời máy chủ Backend và máy trạm Desktop Client**:
+   - Trên máy chủ: chạy `mvn spring-boot:run "-Dspring-boot.run.arguments=--app.demo-seed.enabled=true"` trong `backend/` (hoặc chạy gói `.jar` Production) đến khi hiển thị `Started BlueMoonApplication`.
+   - Trên máy trạm: chạy `mvn javafx:run` tại `desktop-client/` (hoặc chạy gói Desktop bàn giao).
    - Nếu máy chủ đặt ở địa chỉ LAN khác, khởi chạy với tham số `-Dbluemoon.api=http://<IP_MAY_CHU>:8080`.
 
 ### 1.2. Đăng nhập & Đổi mật khẩu bắt buộc (`UC-AAS-001`, `UC-AAS-002`)
@@ -113,7 +113,7 @@
 
 | Thông báo lỗi / Hiện tượng | Nguyên nhân phổ biến | Cách khắc phục |
 | :--- | :--- | :--- |
-| *"Không thể kết nối máy chủ"* | Backend chưa chạy hoặc sai địa chỉ `BLUEMOON_API`. | Kiểm tra cửa sổ `run-backend.bat` đang mở trên cổng `8080` và kiểm tra kết nối mạng LAN. |
+| *"Không thể kết nối máy chủ"* | Backend chưa chạy hoặc sai địa chỉ `BLUEMOON_API`. | Kiểm tra tiến trình Backend đang lắng nghe trên cổng `8080` (hoặc mở lại qua `BlueMoon.exe`) và kiểm tra kết nối mạng LAN. |
 | *"Phiên đăng nhập đã hết hạn"* | Token JWT hết hạn hoặc tài khoản vừa đổi mật khẩu / bị khóa. | Đăng nhập lại bằng tài khoản của bạn. |
 | *"403 Forbidden / Không có quyền truy cập"* | Tài khoản không thuộc vai trò được phép thao tác chức năng. | Đối chiếu bảng phân quyền tại Mục 2 hoặc liên hệ `ADMIN`. |
 | *"Thời hạn tạm trú/tạm vắng tối thiểu 30 ngày"* | Khoảng cách từ `fromDate` đến `toDate` nhỏ hơn 30 ngày (`BR-HOM-009`). | Điều chỉnh ngày kết thúc bảo đảm tối thiểu 30 ngày. |
@@ -122,5 +122,5 @@
 | *"Tài khoản tạm khóa 15 phút"* | Nhập sai mật khẩu 5 lần liên tiếp (`BR-AAS-003`). | Chờ hết 15 phút hoặc liên hệ `ADMIN` mở khóa ngay. |
 
 > **Tài liệu đi kèm trong gói đào tạo Phase 4 (`WBS 4.3`):**
-> - Giáo trình & Bài thực hành chi tiết theo vai trò: [Phase4_BQT_Training_Curriculum.md](Phase4_BQT_Training_Curriculum.md)
-> - Checklist sẵn sàng & Biên bản nghiệm thu đào tạo – chuyển giao: [Phase4_Training_Handover_Checklist.md](Phase4_Training_Handover_Checklist.md)
+> - Giáo trình & Bài thực hành chi tiết theo vai trò: [bqt-training-curriculum.md](bqt-training-curriculum.md)
+> - Checklist sẵn sàng & Biên bản nghiệm thu đào tạo – chuyển giao: [training-handover-checklist.md](training-handover-checklist.md)

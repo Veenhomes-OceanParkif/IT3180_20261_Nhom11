@@ -9,7 +9,7 @@
 
 ## 1. Môi trường & Bộ Dữ liệu Thực hành Chuẩn (`demo-seed.sql`)
 
-Trước buổi đào tạo 15 phút, giảng viên khởi chạy Backend ở chế độ dữ liệu mẫu (`run-backend.bat` với `--app.demo-seed.enabled=true`) và xác nhận các tài khoản + dữ liệu sẵn sàng:
+Trước buổi đào tạo 15 phút, giảng viên khởi chạy ứng dụng ở chế độ dữ liệu mẫu qua `BlueMoon.exe` (hoặc chạy Backend với `--app.demo-seed.enabled=true`) và xác nhận các tài khoản + dữ liệu sẵn sàng:
 
 | Vai trò đào tạo | Tài khoản | Mật khẩu | Hồ sơ nhân sự gắn kèm | Phạm vi thực hành chính |
 | :--- | :--- | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ Trước buổi đào tạo 15 phút, giảng viên khởi chạy Backend ở ch
 | `25' – 50'` | Phần 3 | 25 phút | **Lab 2 & Lab 3 (`RESIDENT_MANAGER`):** Lập hộ tại `B1501`, thêm nhân khẩu, đổi chủ hộ, tạm trú ≥ 30 ngày, lịch sử & cảnh báo hết hạn, phê duyệt đăng ký xe & cấp thẻ xe (`PRK`) | `RESIDENT_MANAGER` |
 | `50' – 70'` | Phần 4 | 20 phút | **Lab 4 (`ACCOUNTANT`):** Sinh nghĩa vụ thu tháng (tự động lấy phí gửi xe từ `PRK`), ghi nhận thanh toán nhiều lần, xuất sao kê Excel và kiểm chứng che CCCD `****1201` | `ACCOUNTANT` |
 | `70' – 80'` | Phần 5 | 10 phút | **Lab 5 (`ADMIN` & `RESIDENT_MANAGER`):** Lập `Báo cáo cư dân` tháng, xuất Excel 3 sheet / PDF tiếng Việt, xuất báo cáo theo mẫu `GENERAL` vs `AUTHORITY`, và `Tra cứu tổng hợp` | Toàn bộ BQT |
-| `80' – 90'` | Phần 6 | 10 phút | Hỏi đáp tình huống sự cố (Troubleshooting), chấm điểm thực hành độc lập & ký xác nhận đào tạo (`Phase4_Training_Handover_Checklist.md`) | Toàn bộ BQT |
+| `80' – 90'` | Phần 6 | 10 phút | Hỏi đáp tình huống sự cố (Troubleshooting), chấm điểm thực hành độc lập & ký xác nhận đào tạo (`training-handover-checklist.md`) | Toàn bộ BQT |
 
 ---
 
